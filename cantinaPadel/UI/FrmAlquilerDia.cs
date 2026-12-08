@@ -588,18 +588,55 @@ namespace cantinaPadel.UI
                     return;
                 }
 
-                _logica.RegistrarAlquiler(
-                    _idClienteSeleccionado,
-                    Sesion.IdUsuario,
-                    idCancha,
-                    dtpFecha.Value.Date,
-                    _horaInicioSeleccionada.Value,
-                    _horaFinSeleccionada.Value,
-                    ObtenerModalidadSeleccionada());
+                string modalidad = ObtenerModalidadSeleccionada();
+                IReadOnlyCollection<DateTime>? fechasConfirmadas = null;
+                ResultadoRegistroTurno resultado;
+
+                while (true)
+                {
+                    resultado = _logica.RegistrarAlquilerParcial(
+                        _idClienteSeleccionado,
+                        Sesion.IdUsuario,
+                        idCancha,
+                        dtpFecha.Value.Date,
+                        _horaInicioSeleccionada.Value,
+                        _horaFinSeleccionada.Value,
+                        modalidad,
+                        fechasConfirmadas);
+
+                    if (resultado.Registrado)
+                        break;
+
+                    if (resultado.FechasSolapadas.Count == 0)
+                    {
+                        // Una fecha ocupada quedó libre mientras se confirmaba. La reserva completa
+                        // ahora está disponible, así que se vuelve a validar y registrar sin parcialidad.
+                        fechasConfirmadas = null;
+                        continue;
+                    }
+
+                    string horario = $"{_horaInicioSeleccionada:hh\\:mm} - {_horaFinSeleccionada:hh\\:mm}";
+                    DateTime fechaFin = _logica.CalcularFechaFin(modalidad, dtpFecha.Value.Date);
+                    string periodo = modalidad == LogicaTurnoDia.ModalidadDia
+                        ? $"{dtpFecha.Value:dd/MM/yyyy}"
+                        : $"{dtpFecha.Value:dd/MM/yyyy} al {fechaFin:dd/MM/yyyy}";
+                    string resumen = $"{cmbCancha.Text} · {modalidad} · {periodo} · {horario}";
+                    using var confirmacion = new FrmConfirmarTurnoParcial(resumen, resultado);
+                    if (confirmacion.ShowDialog(this) != DialogResult.Yes || resultado.FechasDisponibles.Count == 0)
+                        return;
+
+                    fechasConfirmadas = resultado.FechasDisponibles;
+                }
 
                 IdClienteUltimoAlquiler = _idClienteSeleccionado;
 
-                MessageBox.Show("Alquiler registrado correctamente. Queda pendiente para el cobro.", "Exito", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                string mensajeExito = resultado.FechasSolapadas.Count == 0
+                    ? "Alquiler registrado correctamente. Queda pendiente para el cobro."
+                    : $"Alquiler registrado parcialmente.\n\n" +
+                      $"Fechas registradas: {resultado.FechasRegistradas.Count}.\n" +
+                      $"Fechas omitidas por solapamiento: {resultado.FechasSolapadas.Count}.\n\n" +
+                      "El cobro queda pendiente.";
+                MessageBox.Show(mensajeExito, "Exito", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 RefrescarDatos();
             }
             catch (ArgumentException ex)
