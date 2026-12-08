@@ -168,6 +168,26 @@ namespace cantinaPadel.BLL
             TimeSpan horaFin,
             string modalidad)
         {
+            var resultado = RegistrarAlquilerParcial(
+                idCliente, idEmpleado, idCancha, fechaInicio, horaInicio, horaFin, modalidad);
+
+            if (!resultado.Registrado)
+            {
+                string primerasFechas = string.Join(", ", resultado.FechasSolapadas.Take(5).Select(f => f.ToString("dd/MM/yyyy")));
+                throw new InvalidOperationException($"No se puede registrar: hay solapamientos en {primerasFechas}.");
+            }
+        }
+
+        public ResultadoRegistroTurno RegistrarAlquilerParcial(
+            int idCliente,
+            int idEmpleado,
+            int idCancha,
+            DateTime fechaInicio,
+            TimeSpan horaInicio,
+            TimeSpan horaFin,
+            string modalidad,
+            IReadOnlyCollection<DateTime>? fechasDisponiblesConfirmadas = null)
+        {
             if (idCliente <= 0)
                 throw new ArgumentException("Debe seleccionar un cliente.");
 
@@ -197,12 +217,20 @@ namespace cantinaPadel.BLL
             var fechasOcupadas = fechas
                 .Where(fecha => !_turnoRepo.EstaDisponible(idCancha, fecha, horaInicio, horaFin))
                 .ToList();
+            var fechasDisponibles = fechas.Except(fechasOcupadas).ToList();
+            var fechasConfirmadas = fechasDisponiblesConfirmadas?
+                .Select(fecha => fecha.Date)
+                .OrderBy(fecha => fecha)
+                .ToList();
+            bool confirmacionDesactualizada = fechasConfirmadas != null &&
+                !fechasDisponibles.SequenceEqual(fechasConfirmadas);
 
-            if (fechasOcupadas.Any())
-            {
-                string primerasFechas = string.Join(", ", fechasOcupadas.Take(5).Select(f => f.ToString("dd/MM/yyyy")));
-                throw new InvalidOperationException($"No se puede registrar: hay solapamientos en {primerasFechas}.");
-            }
+            // Si cambió la disponibilidad mientras se mostraba la confirmación, la UI debe
+            // presentar el nuevo detalle antes de guardar cualquier instancia.
+            if (fechasDisponibles.Count == 0 ||
+                confirmacionDesactualizada ||
+                (fechasOcupadas.Count > 0 && fechasDisponiblesConfirmadas == null))
+                return new ResultadoRegistroTurno(false, fechasDisponibles, fechasOcupadas, Array.Empty<DateTime>());
 
             var turno = new TurnoReservado
             {
@@ -229,7 +257,7 @@ namespace cantinaPadel.BLL
             var horarios = new List<HorarioCancha>();
             var instancias = new List<InstanciaTurno>();
 
-            foreach (var fecha in fechas)
+            foreach (var fecha in fechasDisponibles)
             {
                 horarios.Add(horario);
                 instancias.Add(new InstanciaTurno
@@ -242,6 +270,7 @@ namespace cantinaPadel.BLL
             }
 
             _turnoRepo.RegistrarAlquiler(turno, horarios, instancias);
+            return new ResultadoRegistroTurno(true, fechasDisponibles, fechasOcupadas, fechasDisponibles);
         }
 
         public void CancelarTurno(int idInstancia, int idEmpleadoCancelo = 0)
