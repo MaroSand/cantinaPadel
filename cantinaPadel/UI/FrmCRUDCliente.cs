@@ -86,6 +86,21 @@ namespace cantinaPadel.UI
                 lblCondicionIva, cmbCondicionIva
             });
 
+            ConvencionCrudPersonas.ConfigurarCampo(label1, txtNombre, panelDatos, 64, 58);
+            ConvencionCrudPersonas.ConfigurarCampo(label2, txtApellido, panelDatos, 486, 58);
+            ConvencionCrudPersonas.ConfigurarCampo(label3, txtDni, panelDatos, 64, 120);
+            ConvencionCrudPersonas.ConfigurarCampo(label7, txtCuit, panelDatos, 486, 120);
+            ConvencionCrudPersonas.ConfigurarCampo(label4, txtTelefono, panelDatos, 64, 182);
+            ConvencionCrudPersonas.ConfigurarCampo(label5, txtEmail, panelDatos, 486, 182);
+            ConvencionCrudPersonas.ConfigurarCampo(lblCondicionIva, cmbCondicionIva, panelDatos, 64, 244);
+
+            ConvencionCrudPersonas.ConfigurarCheckBox(chkEsProveedor, panelDatos, 64, 310);
+            ConvencionCrudPersonas.ConfigurarCampo(lblNombreEmpresa, txtNombreEmpresa, panelDatos, 64, 340);
+            ConvencionCrudPersonas.ConfigurarCheckBox(chkEsEmpleado, panelDatos, 486, 310);
+            ConvencionCrudPersonas.ConfigurarCampo(lblUsuarioEmpleado, txtUsuarioEmpleado, panelDatos, 486, 340);
+            ConvencionCrudPersonas.ConfigurarCampo(lblContrasenaEmpleado, txtContrasenaEmpleado, panelDatos, 486, 400);
+            ConvencionCrudPersonas.ConfigurarCampo(lblRolEmpleado, cmbRolEmpleado, panelDatos, 486, 460);
+
             ActualizarVisibilidadRoles();
         }
 

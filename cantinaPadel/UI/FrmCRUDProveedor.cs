@@ -30,6 +30,11 @@ namespace cantinaPadel.UI
             ConfigurarControlesRoles();
             ConfigurarFormatoCuit();
             ConvencionCrudPersonas.Configurar(this, panelHeader, lblTitulo, btnGuardar.Parent!, btnCancelar, btnGuardar);
+            panelCuerpo.Dock = DockStyle.None;
+            panelCuerpo.Location = new Point(0, 48);
+            panelCuerpo.Size = new Size(900, 486);
+            panelCuerpo.SendToBack();
+            panelHeader.BringToFront();
             _logicaPersonaRoles = new LogicaPersonaRoles();
             _proveedorEdicion = null;
             this.Text = "Nuevo Proveedor";
@@ -64,56 +69,27 @@ namespace cantinaPadel.UI
         {
             panelCuerpo.AutoScroll = true;
 
-            int labelIzq = 35;
-            int inputIzq = 255;
-            int labelDer = 515;
-            int inputDer = 745;
-            var inputSize = new Size(230, 39);
+            ConvencionCrudPersonas.ConfigurarCampo(lblNombreEmpresa, txtNombreEmpresa, panelCuerpo, 64, 20);
+            ConvencionCrudPersonas.ConfigurarCampo(lblCuit, txtCuit, panelCuerpo, 486, 20);
+            ConvencionCrudPersonas.ConfigurarCampo(lblApellido, txtApellido, panelCuerpo, 64, 72);
+            ConvencionCrudPersonas.ConfigurarCampo(lblCondicionIva, cmbCondicionIva, panelCuerpo, 486, 72);
+            ConvencionCrudPersonas.ConfigurarCampo(lblNombre, txtNombre, panelCuerpo, 64, 124);
+            ConvencionCrudPersonas.ConfigurarCampo(lblTelefono, txtTelefono, panelCuerpo, 486, 124);
+            ConvencionCrudPersonas.ConfigurarCampo(lblDni, txtDni, panelCuerpo, 64, 176);
+            ConvencionCrudPersonas.ConfigurarCampo(lblDireccion, txtDireccion, panelCuerpo, 486, 176);
 
-            lblNombreEmpresa.Location = new Point(labelIzq, 35);
-            txtNombreEmpresa.Location = new Point(inputIzq, 28);
-            txtNombreEmpresa.Size = inputSize;
+            chkEsCliente = new CheckBox { Text = "También es cliente", AutoSize = true };
+            lblEmailCliente = new Label { Text = "Email cliente:" };
+            txtEmailCliente = new TextBox { MaxLength = 100 };
 
-            lblCuit.Location = new Point(labelDer, 35);
-            txtCuit.Location = new Point(inputDer, 28);
-            txtCuit.Size = inputSize;
-
-            lblApellido.Location = new Point(labelIzq, 100);
-            txtApellido.Location = new Point(inputIzq, 93);
-            txtApellido.Size = inputSize;
-
-            lblCondicionIva.Location = new Point(labelDer, 100);
-            cmbCondicionIva.Location = new Point(inputDer, 93);
-            cmbCondicionIva.Size = new Size(inputSize.Width, 40);
-
-            lblNombre.Location = new Point(labelIzq, 165);
-            txtNombre.Location = new Point(inputIzq, 158);
-            txtNombre.Size = inputSize;
-
-            lblTelefono.Location = new Point(labelDer, 165);
-            txtTelefono.Location = new Point(inputDer, 158);
-            txtTelefono.Size = inputSize;
-
-            lblDni.Location = new Point(labelIzq, 230);
-            txtDni.Location = new Point(inputIzq, 223);
-            txtDni.Size = inputSize;
-
-            lblDireccion.Location = new Point(labelDer, 230);
-            txtDireccion.Location = new Point(inputDer, 223);
-            txtDireccion.Size = inputSize;
-
-            chkEsCliente = new CheckBox { Text = "También es cliente", Location = new Point(labelIzq, 305), AutoSize = true };
-            lblEmailCliente = new Label { Text = "Email cliente:", Location = new Point(labelIzq, 355), AutoSize = true };
-            txtEmailCliente = new TextBox { Location = new Point(inputIzq, 348), Size = inputSize, MaxLength = 100 };
-
-            chkEsEmpleado = new CheckBox { Text = "También es empleado", Location = new Point(labelDer, 305), AutoSize = true };
-            lblUsuarioEmpleado = new Label { Text = "Usuario:", Location = new Point(labelDer, 355), AutoSize = true };
-            txtUsuarioEmpleado = new TextBox { Location = new Point(inputDer, 348), Size = inputSize, MaxLength = 50 };
-            lblContrasenaEmpleado = new Label { Text = "Contraseña:", Location = new Point(labelDer, 410), AutoSize = true };
+            chkEsEmpleado = new CheckBox { Text = "También es empleado", AutoSize = true };
+            lblUsuarioEmpleado = new Label { Text = "Usuario:" };
+            txtUsuarioEmpleado = new TextBox { MaxLength = 50 };
+            lblContrasenaEmpleado = new Label { Text = "Contraseña:" };
             txtContrasenaEmpleado = new TextBox
-            { Location = new Point(inputDer, 403), Size = inputSize, MaxLength = 8, UseSystemPasswordChar = true };
-            lblRolEmpleado = new Label { Text = "Rol:", Location = new Point(labelDer, 465), AutoSize = true };
-            cmbRolEmpleado = new ComboBox { Location = new Point(inputDer, 458), Size = new Size(inputSize.Width, 40), DropDownStyle = ComboBoxStyle.DropDownList };
+            { MaxLength = 8, UseSystemPasswordChar = true };
+            lblRolEmpleado = new Label { Text = "Rol:" };
+            cmbRolEmpleado = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
             cmbRolEmpleado.Items.AddRange(new object[] { "Admin", "Empleado" });
             cmbRolEmpleado.SelectedIndex = 1;
 
@@ -126,6 +102,13 @@ namespace cantinaPadel.UI
                 chkEsEmpleado, lblUsuarioEmpleado, txtUsuarioEmpleado,
                 lblContrasenaEmpleado, txtContrasenaEmpleado, lblRolEmpleado, cmbRolEmpleado
             });
+
+            ConvencionCrudPersonas.ConfigurarCheckBox(chkEsCliente, panelCuerpo, 64, 232);
+            ConvencionCrudPersonas.ConfigurarCampo(lblEmailCliente, txtEmailCliente, panelCuerpo, 64, 258);
+            ConvencionCrudPersonas.ConfigurarCheckBox(chkEsEmpleado, panelCuerpo, 486, 232);
+            ConvencionCrudPersonas.ConfigurarCampo(lblUsuarioEmpleado, txtUsuarioEmpleado, panelCuerpo, 486, 258);
+            ConvencionCrudPersonas.ConfigurarCampo(lblContrasenaEmpleado, txtContrasenaEmpleado, panelCuerpo, 486, 310);
+            ConvencionCrudPersonas.ConfigurarCampo(lblRolEmpleado, cmbRolEmpleado, panelCuerpo, 486, 362);
 
             ActualizarVisibilidadRoles();
         }

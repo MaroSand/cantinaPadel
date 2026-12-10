@@ -24,6 +24,7 @@ namespace cantinaPadel.UI
             CargarCondicionesIva();
             ConfigurarControlesRoles();
             ConfigurarFormatoCuit();
+            ConfigurarDistribucionCampos();
             ConvencionCrudPersonas.Configurar(this, panel1, label10, btnGuardar.Parent!, btnCancelar, btnGuardar);
             _logicaPersonaRoles = new LogicaPersonaRoles();
             _empleadoEdicion = null;
@@ -77,6 +78,24 @@ namespace cantinaPadel.UI
         {
             lblEmailCliente.Visible = txtEmailCliente.Visible = chkEsCliente.Checked;
             lblNombreEmpresa.Visible = txtNombreEmpresa.Visible = chkEsProveedor.Checked;
+        }
+
+        private void ConfigurarDistribucionCampos()
+        {
+            ConvencionCrudPersonas.ConfigurarCampo(label3, txtNombre, this, 64, 58);
+            ConvencionCrudPersonas.ConfigurarCampo(label2, txtApellido, this, 486, 58);
+            ConvencionCrudPersonas.ConfigurarCampo(label1, txtDni, this, 64, 118);
+            ConvencionCrudPersonas.ConfigurarCampo(label4, txtTelefono, this, 486, 118);
+            ConvencionCrudPersonas.ConfigurarCampo(label8, txtCuit, this, 64, 178);
+            ConvencionCrudPersonas.ConfigurarCampo(label9, cmbCondicionIva, this, 486, 178);
+            ConvencionCrudPersonas.ConfigurarCampo(label5, txtUsuario, this, 64, 238);
+            ConvencionCrudPersonas.ConfigurarCampo(label6, txtContrasena, this, 486, 238);
+            ConvencionCrudPersonas.ConfigurarCampo(label7, cmbRol, this, 64, 298);
+
+            ConvencionCrudPersonas.ConfigurarCheckBox(chkEsCliente, this, 64, 364);
+            ConvencionCrudPersonas.ConfigurarCampo(lblEmailCliente, txtEmailCliente, this, 64, 390);
+            ConvencionCrudPersonas.ConfigurarCheckBox(chkEsProveedor, this, 486, 364);
+            ConvencionCrudPersonas.ConfigurarCampo(lblNombreEmpresa, txtNombreEmpresa, this, 486, 390);
         }
 
         private void FrmCRUDEmpleado_Load(object sender, EventArgs e)
