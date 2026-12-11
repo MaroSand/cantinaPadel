@@ -21,24 +21,24 @@
         /// </summary>
         private void InitializeComponent()
         {
-            panelFiltros = new System.Windows.Forms.Panel();
-            txtProductoFiltro = new System.Windows.Forms.TextBox();
-            lblProducto = new System.Windows.Forms.Label();
-            cmbMarcaFiltro = new System.Windows.Forms.ComboBox();
-            lblMarca = new System.Windows.Forms.Label();
-            cmbCategoriaFiltro = new System.Windows.Forms.ComboBox();
-            lblCategoria = new System.Windows.Forms.Label();
-            cmbProveedorFiltro = new System.Windows.Forms.ComboBox();
-            lblProveedor = new System.Windows.Forms.Label();
-            panelAcciones = new System.Windows.Forms.Panel();
-            btnConfirmar = new System.Windows.Forms.Button();
-            nudPorcentaje = new System.Windows.Forms.NumericUpDown();
-            rbPorcentaje = new System.Windows.Forms.RadioButton();
-            rbManual = new System.Windows.Forms.RadioButton();
-            nudPrecioManual = new System.Windows.Forms.NumericUpDown();
-            btnAlternarSeleccion = new System.Windows.Forms.Button();
-            lblAyudaPrecio = new System.Windows.Forms.Label();
-            dgvPreview = new System.Windows.Forms.DataGridView();
+            panelFiltros = new Panel();
+            txtProductoFiltro = new TextBox();
+            lblProducto = new Label();
+            cmbMarcaFiltro = new ComboBox();
+            lblMarca = new Label();
+            cmbCategoriaFiltro = new ComboBox();
+            lblCategoria = new Label();
+            cmbProveedorFiltro = new ComboBox();
+            lblProveedor = new Label();
+            panelAcciones = new Panel();
+            btnConfirmar = new Button();
+            nudPorcentaje = new NumericUpDown();
+            rbPorcentaje = new RadioButton();
+            rbManual = new RadioButton();
+            nudPrecioManual = new NumericUpDown();
+            btnAlternarSeleccion = new Button();
+            lblAyudaPrecio = new Label();
+            dgvPreview = new DataGridView();
             panelFiltros.SuspendLayout();
             panelAcciones.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)nudPorcentaje).BeginInit();
@@ -48,7 +48,7 @@
             // 
             // panelFiltros
             // 
-            panelFiltros.BackColor = System.Drawing.Color.Gold;
+            panelFiltros.BackColor = Color.Gold;
             panelFiltros.Controls.Add(txtProductoFiltro);
             panelFiltros.Controls.Add(lblProducto);
             panelFiltros.Controls.Add(cmbMarcaFiltro);
@@ -57,96 +57,96 @@
             panelFiltros.Controls.Add(lblCategoria);
             panelFiltros.Controls.Add(cmbProveedorFiltro);
             panelFiltros.Controls.Add(lblProveedor);
-            panelFiltros.Dock = System.Windows.Forms.DockStyle.Top;
-            panelFiltros.Location = new System.Drawing.Point(0, 0);
-            panelFiltros.Margin = new System.Windows.Forms.Padding(6, 4, 6, 4);
+            panelFiltros.Dock = DockStyle.Top;
+            panelFiltros.Location = new Point(0, 0);
+            panelFiltros.Margin = new Padding(4, 2, 4, 2);
             panelFiltros.Name = "panelFiltros";
-            panelFiltros.Size = new System.Drawing.Size(1723, 113);
+            panelFiltros.Size = new Size(1060, 71);
             panelFiltros.TabIndex = 0;
             // 
             // txtProductoFiltro
             // 
-            txtProductoFiltro.Location = new System.Drawing.Point(33, 56);
-            txtProductoFiltro.Margin = new System.Windows.Forms.Padding(6, 4, 6, 4);
+            txtProductoFiltro.Location = new Point(20, 35);
+            txtProductoFiltro.Margin = new Padding(4, 2, 4, 2);
             txtProductoFiltro.MaxLength = 100;
             txtProductoFiltro.Name = "txtProductoFiltro";
             txtProductoFiltro.PlaceholderText = "Nombre, código, marca o categoría...";
-            txtProductoFiltro.Size = new System.Drawing.Size(517, 39);
+            txtProductoFiltro.Size = new Size(320, 27);
             txtProductoFiltro.TabIndex = 1;
             // 
             // lblProducto
             // 
             lblProducto.AutoSize = true;
-            lblProducto.Location = new System.Drawing.Point(33, 20);
-            lblProducto.Margin = new System.Windows.Forms.Padding(6, 0, 6, 0);
+            lblProducto.Location = new Point(20, 12);
+            lblProducto.Margin = new Padding(4, 0, 4, 0);
             lblProducto.Name = "lblProducto";
-            lblProducto.Size = new System.Drawing.Size(192, 32);
+            lblProducto.Size = new Size(120, 20);
             lblProducto.TabIndex = 0;
             lblProducto.Text = "Buscar producto:";
             // 
             // cmbMarcaFiltro
             // 
-            cmbMarcaFiltro.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            cmbMarcaFiltro.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbMarcaFiltro.FormattingEnabled = true;
-            cmbMarcaFiltro.Location = new System.Drawing.Point(958, 55);
-            cmbMarcaFiltro.Margin = new System.Windows.Forms.Padding(6, 4, 6, 4);
+            cmbMarcaFiltro.Location = new Point(590, 34);
+            cmbMarcaFiltro.Margin = new Padding(4, 2, 4, 2);
             cmbMarcaFiltro.Name = "cmbMarcaFiltro";
-            cmbMarcaFiltro.Size = new System.Drawing.Size(323, 40);
+            cmbMarcaFiltro.Size = new Size(200, 28);
             cmbMarcaFiltro.TabIndex = 4;
             // 
             // lblMarca
             // 
             lblMarca.AutoSize = true;
-            lblMarca.Location = new System.Drawing.Point(958, 20);
-            lblMarca.Margin = new System.Windows.Forms.Padding(6, 0, 6, 0);
+            lblMarca.Location = new Point(590, 12);
+            lblMarca.Margin = new Padding(4, 0, 4, 0);
             lblMarca.Name = "lblMarca";
-            lblMarca.Size = new System.Drawing.Size(84, 32);
+            lblMarca.Size = new Size(53, 20);
             lblMarca.TabIndex = 3;
             lblMarca.Text = "Marca:";
             // 
             // cmbCategoriaFiltro
             // 
-            cmbCategoriaFiltro.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            cmbCategoriaFiltro.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbCategoriaFiltro.FormattingEnabled = true;
-            cmbCategoriaFiltro.Location = new System.Drawing.Point(594, 55);
-            cmbCategoriaFiltro.Margin = new System.Windows.Forms.Padding(6, 4, 6, 4);
+            cmbCategoriaFiltro.Location = new Point(366, 34);
+            cmbCategoriaFiltro.Margin = new Padding(4, 2, 4, 2);
             cmbCategoriaFiltro.Name = "cmbCategoriaFiltro";
-            cmbCategoriaFiltro.Size = new System.Drawing.Size(323, 40);
+            cmbCategoriaFiltro.Size = new Size(200, 28);
             cmbCategoriaFiltro.TabIndex = 3;
             // 
             // lblCategoria
             // 
             lblCategoria.AutoSize = true;
-            lblCategoria.Location = new System.Drawing.Point(594, 20);
-            lblCategoria.Margin = new System.Windows.Forms.Padding(6, 0, 6, 0);
+            lblCategoria.Location = new Point(366, 12);
+            lblCategoria.Margin = new Padding(4, 0, 4, 0);
             lblCategoria.Name = "lblCategoria";
-            lblCategoria.Size = new System.Drawing.Size(121, 32);
+            lblCategoria.Size = new Size(77, 20);
             lblCategoria.TabIndex = 2;
             lblCategoria.Text = "Categoría:";
             // 
             // cmbProveedorFiltro
             // 
-            cmbProveedorFiltro.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            cmbProveedorFiltro.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbProveedorFiltro.FormattingEnabled = true;
-            cmbProveedorFiltro.Location = new System.Drawing.Point(1322, 55);
-            cmbProveedorFiltro.Margin = new System.Windows.Forms.Padding(6, 4, 6, 4);
+            cmbProveedorFiltro.Location = new Point(814, 34);
+            cmbProveedorFiltro.Margin = new Padding(4, 2, 4, 2);
             cmbProveedorFiltro.Name = "cmbProveedorFiltro";
-            cmbProveedorFiltro.Size = new System.Drawing.Size(323, 40);
+            cmbProveedorFiltro.Size = new Size(200, 28);
             cmbProveedorFiltro.TabIndex = 5;
             // 
             // lblProveedor
             // 
             lblProveedor.AutoSize = true;
-            lblProveedor.Location = new System.Drawing.Point(1322, 20);
-            lblProveedor.Margin = new System.Windows.Forms.Padding(6, 0, 6, 0);
+            lblProveedor.Location = new Point(814, 12);
+            lblProveedor.Margin = new Padding(4, 0, 4, 0);
             lblProveedor.Name = "lblProveedor";
-            lblProveedor.Size = new System.Drawing.Size(128, 32);
+            lblProveedor.Size = new Size(80, 20);
             lblProveedor.TabIndex = 5;
             lblProveedor.Text = "Proveedor:";
             // 
             // panelAcciones
             // 
-            panelAcciones.BackColor = System.Drawing.SystemColors.Info;
+            panelAcciones.BackColor = SystemColors.Info;
             panelAcciones.Controls.Add(btnConfirmar);
             panelAcciones.Controls.Add(nudPorcentaje);
             panelAcciones.Controls.Add(rbPorcentaje);
@@ -154,45 +154,43 @@
             panelAcciones.Controls.Add(nudPrecioManual);
             panelAcciones.Controls.Add(btnAlternarSeleccion);
             panelAcciones.Controls.Add(lblAyudaPrecio);
-            panelAcciones.Dock = System.Windows.Forms.DockStyle.Bottom;
-            panelAcciones.Location = new System.Drawing.Point(0, 657);
-            panelAcciones.Margin = new System.Windows.Forms.Padding(6, 4, 6, 4);
+            panelAcciones.Dock = DockStyle.Bottom;
+            panelAcciones.Location = new Point(0, 411);
+            panelAcciones.Margin = new Padding(4, 2, 4, 2);
             panelAcciones.Name = "panelAcciones";
-            panelAcciones.Size = new System.Drawing.Size(1723, 111);
+            panelAcciones.Size = new Size(1060, 69);
             panelAcciones.TabIndex = 1;
             // 
             // btnConfirmar
             // 
-            btnConfirmar.Anchor = ((System.Windows.Forms.AnchorStyles)(System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right));
-            btnConfirmar.BackColor = System.Drawing.Color.White;
-            btnConfirmar.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            btnConfirmar.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)0));
-            btnConfirmar.Location = new System.Drawing.Point(1441, 30);
-            btnConfirmar.Margin = new System.Windows.Forms.Padding(6, 4, 6, 4);
+            btnConfirmar.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnConfirmar.BackColor = Color.White;
+            btnConfirmar.FlatStyle = FlatStyle.Flat;
+            btnConfirmar.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            btnConfirmar.Location = new Point(887, 19);
+            btnConfirmar.Margin = new Padding(4, 2, 4, 2);
             btnConfirmar.Name = "btnConfirmar";
-            btnConfirmar.Size = new System.Drawing.Size(241, 47);
+            btnConfirmar.Size = new Size(148, 29);
             btnConfirmar.TabIndex = 6;
             btnConfirmar.Text = "Confirmar";
             btnConfirmar.UseVisualStyleBackColor = false;
             // 
             // nudPorcentaje
             // 
-            nudPorcentaje.DecimalPlaces = 2;
-            nudPorcentaje.Location = new System.Drawing.Point(220, 15);
-            nudPorcentaje.Margin = new System.Windows.Forms.Padding(6, 4, 6, 4);
-            nudPorcentaje.Maximum = new decimal(new int[] { 500, 0, 0, 0 });
+            nudPorcentaje.Location = new Point(135, 9);
+            nudPorcentaje.Margin = new Padding(4, 2, 4, 2);
             nudPorcentaje.Name = "nudPorcentaje";
-            nudPorcentaje.Size = new System.Drawing.Size(140, 39);
+            nudPorcentaje.Size = new Size(86, 27);
             nudPorcentaje.TabIndex = 0;
             // 
             // rbPorcentaje
             // 
             rbPorcentaje.AutoSize = true;
             rbPorcentaje.Checked = true;
-            rbPorcentaje.Location = new System.Drawing.Point(33, 18);
-            rbPorcentaje.Margin = new System.Windows.Forms.Padding(6, 0, 6, 0);
+            rbPorcentaje.Location = new Point(20, 11);
+            rbPorcentaje.Margin = new Padding(4, 0, 4, 0);
             rbPorcentaje.Name = "rbPorcentaje";
-            rbPorcentaje.Size = new System.Drawing.Size(202, 36);
+            rbPorcentaje.Size = new Size(128, 24);
             rbPorcentaje.TabIndex = 0;
             rbPorcentaje.TabStop = true;
             rbPorcentaje.Text = "Porcentaje (%):";
@@ -201,10 +199,10 @@
             // rbManual
             // 
             rbManual.AutoSize = true;
-            rbManual.Location = new System.Drawing.Point(400, 18);
-            rbManual.Margin = new System.Windows.Forms.Padding(6, 0, 6, 0);
+            rbManual.Location = new Point(246, 11);
+            rbManual.Margin = new Padding(4, 0, 4, 0);
             rbManual.Name = "rbManual";
-            rbManual.Size = new System.Drawing.Size(235, 36);
+            rbManual.Size = new Size(149, 24);
             rbManual.TabIndex = 3;
             rbManual.Text = "Precio manual ($):";
             rbManual.UseVisualStyleBackColor = true;
@@ -212,21 +210,21 @@
             // nudPrecioManual
             // 
             nudPrecioManual.DecimalPlaces = 2;
-            nudPrecioManual.Location = new System.Drawing.Point(620, 15);
-            nudPrecioManual.Margin = new System.Windows.Forms.Padding(6, 4, 6, 4);
-            nudPrecioManual.Maximum = new decimal(new int[] { 1000000, 0, 0, 0 });
+            nudPrecioManual.Location = new Point(382, 9);
+            nudPrecioManual.Margin = new Padding(4, 2, 4, 2);
+            nudPrecioManual.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
             nudPrecioManual.Name = "nudPrecioManual";
-            nudPrecioManual.Size = new System.Drawing.Size(160, 39);
+            nudPrecioManual.Size = new Size(98, 27);
             nudPrecioManual.TabIndex = 4;
             // 
             // btnAlternarSeleccion
             // 
-            btnAlternarSeleccion.BackColor = System.Drawing.Color.White;
-            btnAlternarSeleccion.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            btnAlternarSeleccion.Location = new System.Drawing.Point(800, 10);
-            btnAlternarSeleccion.Margin = new System.Windows.Forms.Padding(6, 4, 6, 4);
+            btnAlternarSeleccion.BackColor = Color.White;
+            btnAlternarSeleccion.FlatStyle = FlatStyle.Flat;
+            btnAlternarSeleccion.Location = new Point(492, 6);
+            btnAlternarSeleccion.Margin = new Padding(4, 2, 4, 2);
             btnAlternarSeleccion.Name = "btnAlternarSeleccion";
-            btnAlternarSeleccion.Size = new System.Drawing.Size(240, 47);
+            btnAlternarSeleccion.Size = new Size(148, 29);
             btnAlternarSeleccion.TabIndex = 5;
             btnAlternarSeleccion.Text = "Tildar todos";
             btnAlternarSeleccion.UseVisualStyleBackColor = false;
@@ -234,37 +232,38 @@
             // lblAyudaPrecio
             // 
             lblAyudaPrecio.AutoSize = true;
-            lblAyudaPrecio.ForeColor = System.Drawing.SystemColors.GrayText;
-            lblAyudaPrecio.Location = new System.Drawing.Point(33, 68);
-            lblAyudaPrecio.Margin = new System.Windows.Forms.Padding(6, 0, 6, 0);
+            lblAyudaPrecio.ForeColor = SystemColors.GrayText;
+            lblAyudaPrecio.Location = new Point(20, 42);
+            lblAyudaPrecio.Margin = new Padding(4, 0, 4, 0);
             lblAyudaPrecio.Name = "lblAyudaPrecio";
-            lblAyudaPrecio.Size = new System.Drawing.Size(992, 32);
+            lblAyudaPrecio.Size = new Size(630, 20);
             lblAyudaPrecio.TabIndex = 2;
             lblAyudaPrecio.Text = "El precio manual se ingresa sin IVA; la columna Precio Nuevo muestra el importe final con IVA.";
             // 
             // dgvPreview
             // 
-            dgvPreview.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill;
-            dgvPreview.BackgroundColor = System.Drawing.Color.White;
-            dgvPreview.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvPreview.Dock = System.Windows.Forms.DockStyle.Fill;
-            dgvPreview.GridColor = System.Drawing.SystemColors.Menu;
-            dgvPreview.Location = new System.Drawing.Point(0, 113);
-            dgvPreview.Margin = new System.Windows.Forms.Padding(6, 4, 6, 4);
+            dgvPreview.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvPreview.BackgroundColor = Color.White;
+            dgvPreview.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            dgvPreview.Dock = DockStyle.Fill;
+            dgvPreview.GridColor = SystemColors.Menu;
+            dgvPreview.Location = new Point(0, 71);
+            dgvPreview.Margin = new Padding(4, 2, 4, 2);
             dgvPreview.Name = "dgvPreview";
             dgvPreview.RowHeadersWidth = 51;
-            dgvPreview.Size = new System.Drawing.Size(1723, 544);
+            dgvPreview.Size = new Size(1060, 340);
             dgvPreview.TabIndex = 2;
             // 
             // FrmActualizacionPrecios
             // 
-            AutoScaleDimensions = new System.Drawing.SizeF(13F, 32F);
-            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            ClientSize = new System.Drawing.Size(1723, 768);
+            AutoScaleDimensions = new SizeF(8F, 20F);
+            AutoScaleMode = AutoScaleMode.Font;
+            ClientSize = new Size(1060, 480);
             Controls.Add(dgvPreview);
             Controls.Add(panelAcciones);
             Controls.Add(panelFiltros);
-            Margin = new System.Windows.Forms.Padding(6, 4, 6, 4);
+            Margin = new Padding(4, 2, 4, 2);
+            Name = "FrmActualizacionPrecios";
             Text = "Actualización de Precios";
             Load += FrmActualizacionPrecios_Load;
             panelFiltros.ResumeLayout(false);
