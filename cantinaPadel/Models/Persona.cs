@@ -189,7 +189,7 @@ namespace cantinaPadel.Models
         {
             // Solo dígitos (sin espacios, guiones ni "+"), de 8 a 10 números: código de área + número, por ejemplo 3644123456
             if (!string.IsNullOrWhiteSpace(telefono) && !Regex.IsMatch(telefono, @"^[0-9]{8,10}$"))
-                throw new ArgumentException("Ingrese un número de teléfono válido: solo números, entre 8 y 10 dígitos, sin espacios ni guiones. Por ejemplo: 3644123456");
+                throw new ArgumentException(    );
         }
 
         public static void ValidarCondicionIva(string? condicionIva)
