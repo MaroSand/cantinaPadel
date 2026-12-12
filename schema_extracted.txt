@@ -1,0 +1,1520 @@
+
+
+===== PAGE 1 =====
+DROP DATABASE IF EXISTS cantina_padel;
+CREATE DATABASE cantina_padel
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
+USE cantina_padel;
+-- ============================================================
+-- PERSONAS, EMPLEADOS, CLIENTES Y PROVEEDORES
+-- ============================================================
+CREATE TABLE personas (
+id_persona INT NOT NULL AUTO_INCREMENT,
+nombre VARCHAR(100) NOT NULL,
+apellido VARCHAR(100) NOT NULL,
+dni VARCHAR(20) NULL UNIQUE,
+cuit VARCHAR(21) NULL,
+condicion_iva VARCHAR(50) NULL,
+telefono VARCHAR(30) NULL,
+direccion VARCHAR(200) NULL,
+activo TINYINT(1) NOT NULL DEFAULT 1,
+
+===== PAGE 2 =====
+fecha_alta DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+es_cliente TINYINT(1) NOT NULL DEFAULT 0,
+es_empleado TINYINT(1) NOT NULL DEFAULT 0,
+es_proveedor TINYINT(1) NOT NULL DEFAULT 0,
+PRIMARY KEY (id_persona)
+) ENGINE=InnoDB;
+CREATE TABLE clientes (
+id_cliente INT NOT NULL AUTO_INCREMENT,
+id_persona INT NOT NULL,
+email VARCHAR(150) NOT NULL,
+saldo_cuenta_corriente DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+PRIMARY KEY (id_cliente),
+UNIQUE KEY uq_cliente_persona (id_persona),
+CONSTRAINT chk_cliente_saldo_no_negativo
+CHECK (saldo_cuenta_corriente >= 0),
+CONSTRAINT fk_cliente_persona
+FOREIGN KEY (id_persona) REFERENCES personas(id_persona)
+ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE empleados (
+
+===== PAGE 3 =====
+id_empleado INT NOT NULL AUTO_INCREMENT,
+id_persona INT NOT NULL,
+nombre_usuario VARCHAR(25) NOT NULL,
+contrasena VARCHAR(100) NOT NULL,
+rol VARCHAR(20) NOT NULL DEFAULT 'Empleado',
+activo TINYINT(1) NOT NULL DEFAULT 1,
+PRIMARY KEY (id_empleado),
+UNIQUE KEY uq_empleado_persona (id_persona),
+UNIQUE KEY uq_empleado_usuario (nombre_usuario),
+CONSTRAINT chk_empleado_rol
+CHECK (rol IN ('Admin','Empleado')),
+CONSTRAINT fk_empleado_persona
+FOREIGN KEY (id_persona) REFERENCES personas(id_persona)
+ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE proveedores (
+id_proveedor INT NOT NULL AUTO_INCREMENT,
+id_persona INT NOT NULL,
+nombre_empresa VARCHAR(100) NOT NULL,
+PRIMARY KEY (id_proveedor),
+UNIQUE KEY uq_proveedor_persona (id_persona),
+
+===== PAGE 4 =====
+CONSTRAINT fk_proveedor_persona
+FOREIGN KEY (id_persona) REFERENCES personas(id_persona)
+ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+-- ============================================================
+-- CATÁLOGO
+-- ============================================================
+CREATE TABLE categorias (
+id_categoria INT NOT NULL AUTO_INCREMENT,
+nombre VARCHAR(100) NOT NULL,
+activa TINYINT(1) NOT NULL DEFAULT 1,
+porcentaje_ganancia DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+PRIMARY KEY (id_categoria)
+) ENGINE=InnoDB;
+CREATE TABLE marcas (
+id_marca INT NOT NULL AUTO_INCREMENT,
+nombre VARCHAR(100) NOT NULL,
+activa TINYINT(1) NOT NULL DEFAULT 1,
+PRIMARY KEY (id_marca)
+
+===== PAGE 5 =====
+) ENGINE=InnoDB;
+CREATE TABLE productos (
+id_producto INT NOT NULL AUTO_INCREMENT,
+id_categoria INT NOT NULL,
+id_marca INT NULL,
+id_proveedor INT NULL,
+nombre VARCHAR(150) NOT NULL,
+codigo_barras VARCHAR(50) NULL UNIQUE,
+precio_costo DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+precio_venta DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+stock_actual INT NOT NULL DEFAULT 0,
+stock_minimo INT NOT NULL DEFAULT 0,
+activo TINYINT(1) NOT NULL DEFAULT 1,
+PRIMARY KEY (id_producto),
+CONSTRAINT fk_producto_categoria
+FOREIGN KEY (id_categoria) REFERENCES categorias(id_categoria)
+ON DELETE RESTRICT ON UPDATE CASCADE,
+CONSTRAINT fk_producto_marca
+FOREIGN KEY (id_marca) REFERENCES marcas(id_marca)
+ON DELETE RESTRICT ON UPDATE CASCADE,
+CONSTRAINT fk_producto_proveedor
+
+===== PAGE 6 =====
+FOREIGN KEY (id_proveedor) REFERENCES proveedores(id_proveedor)
+ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB;
+-- ============================================================
+-- CANCHAS Y HORARIOS
+-- ============================================================
+CREATE TABLE canchas (
+id_cancha INT NOT NULL AUTO_INCREMENT,
+nombre VARCHAR(100) NOT NULL,
+id_producto INT NOT NULL,
+activa TINYINT(1) NOT NULL DEFAULT 1,
+PRIMARY KEY (id_cancha),
+CONSTRAINT fk_cancha_producto
+FOREIGN KEY (id_producto) REFERENCES productos(id_producto)
+) ENGINE=InnoDB;
+CREATE TABLE horarios_cancha (
+id_horario INT NOT NULL AUTO_INCREMENT,
+id_cancha INT NOT NULL,
+dia_semana VARCHAR(15) NOT NULL,
+
+===== PAGE 7 =====
+hora_inicio TIME NOT NULL,
+hora_fin TIME NOT NULL,
+activo TINYINT(1) NOT NULL DEFAULT 1,
+PRIMARY KEY (id_horario),
+CONSTRAINT fk_horario_cancha
+FOREIGN KEY (id_cancha) REFERENCES canchas(id_cancha)
+ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+-- ============================================================
+-- CAJA FIJA POR EMPLEADO Y TURNOS DE LA CAJA FÍSICA
+-- ============================================================
+-- Una fila fija por empleado. No representa un turno ni efectivo separado.
+CREATE TABLE cajas (
+id_caja INT NOT NULL AUTO_INCREMENT,
+id_empleado INT NOT NULL,
+PRIMARY KEY (id_caja),
+UNIQUE KEY uq_caja_empleado (id_empleado),
+CONSTRAINT fk_caja_empleado
+FOREIGN KEY (id_empleado) REFERENCES empleados(id_empleado)
+) ENGINE=InnoDB;
+
+===== PAGE 8 =====
+-- Cada apertura y cierre de la caja física queda como un turno histórico.
+CREATE TABLE turnos_caja (
+id_turno_caja INT NOT NULL AUTO_INCREMENT,
+id_caja INT NOT NULL,
+id_empleado INT NOT NULL,
+fecha_apertura DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+monto_apertura DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+fecha_cierre DATETIME NULL,
+cierre_efectivo DECIMAL(12,2) NULL,
+cierre_tarjeta DECIMAL(12,2) NULL,
+cierre_transferencia DECIMAL(12,2) NULL,
+efectivo_final DECIMAL(12,2) NULL,
+efectivo_esperado DECIMAL(12,2) NULL,
+diferencia_efectivo DECIMAL(12,2) NULL,
+motivo_diferencia VARCHAR(250) NULL,
+estado VARCHAR(10) NOT NULL DEFAULT 'Abierta',
+turno_abierto TINYINT
+GENERATED ALWAYS AS (IF(estado = 'Abierta', 1, NULL)) STORED,
+PRIMARY KEY (id_turno_caja),
+UNIQUE KEY uq_un_solo_turno_abierto (turno_abierto),
+INDEX idx_turno_empleado_fecha (id_empleado, fecha_apertura),
+
+===== PAGE 9 =====
+CONSTRAINT chk_turno_caja_monto_apertura
+CHECK (monto_apertura >= 0),
+CONSTRAINT chk_turno_caja_estado
+CHECK (estado IN ('Abierta','Cerrada')),
+CONSTRAINT fk_turno_caja_fija
+FOREIGN KEY (id_caja) REFERENCES cajas(id_caja),
+CONSTRAINT fk_turno_caja_empleado
+FOREIGN KEY (id_empleado) REFERENCES empleados(id_empleado)
+) ENGINE=InnoDB;
+-- Retiros e ingresos apuntan al turno abierto, no a la caja fija del empleado.
+CREATE TABLE retiros_caja (
+id_retiro INT NOT NULL AUTO_INCREMENT,
+id_caja INT NOT NULL,
+id_empleado INT NOT NULL,
+monto DECIMAL(12,2) NOT NULL,
+motivo VARCHAR(300) NULL,
+fecha_retiro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+PRIMARY KEY (id_retiro),
+CONSTRAINT fk_retiro_turno_caja
+FOREIGN KEY (id_caja) REFERENCES turnos_caja(id_turno_caja),
+CONSTRAINT fk_retiro_empleado
+
+===== PAGE 10 =====
+FOREIGN KEY (id_empleado) REFERENCES empleados(id_empleado)
+) ENGINE=InnoDB;
+-- Ingreso de efectivo (cambio): sin contraseña, UNA sola vez por turno de caja.
+-- id_admin conserva el nombre histórico, pero guarda al empleado que realizó el
+ingreso.
+CREATE TABLE ingresos_caja (
+id_ingreso INT NOT NULL AUTO_INCREMENT,
+id_caja INT NOT NULL,
+id_admin INT NOT NULL,
+monto DECIMAL(12,2) NOT NULL,
+fecha_ingreso DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+PRIMARY KEY (id_ingreso),
+UNIQUE KEY uq_un_ingreso_por_turno (id_caja),
+CONSTRAINT fk_ingreso_turno_caja
+FOREIGN KEY (id_caja) REFERENCES turnos_caja(id_turno_caja),
+CONSTRAINT fk_ingreso_admin
+FOREIGN KEY (id_admin) REFERENCES empleados(id_empleado)
+) ENGINE=InnoDB;
+-- ============================================================
+-- RESERVAS DE PÁDEL
+-- ============================================================
+
+===== PAGE 11 =====
+CREATE TABLE turnos_reservados (
+id_turno INT NOT NULL AUTO_INCREMENT,
+id_cliente INT NOT NULL,
+id_empleado INT NOT NULL,
+modalidad VARCHAR(10) NOT NULL DEFAULT 'Por dia',
+fecha_inicio DATE NOT NULL,
+fecha_fin DATE NULL,
+estado VARCHAR(15) NOT NULL DEFAULT 'Activo',
+PRIMARY KEY (id_turno),
+CONSTRAINT chk_turno_modalidad
+CHECK (modalidad IN ('Por dia','Fijo')),
+CONSTRAINT chk_turno_estado
+CHECK (estado IN ('Activo','Cancelado')),
+CONSTRAINT fk_reserva_cliente
+FOREIGN KEY (id_cliente) REFERENCES clientes(id_cliente),
+CONSTRAINT fk_reserva_empleado
+FOREIGN KEY (id_empleado) REFERENCES empleados(id_empleado)
+) ENGINE=InnoDB;
+CREATE TABLE instancias_turno (
+id_instancia INT NOT NULL AUTO_INCREMENT,
+
+===== PAGE 12 =====
+id_turno INT NOT NULL,
+id_horario INT NOT NULL,
+fecha DATE NOT NULL,
+estado VARCHAR(15) NOT NULL DEFAULT 'Activa',
+estado_pago VARCHAR(20) NOT NULL DEFAULT 'Pendiente',
+forma_pago VARCHAR(20) NULL,
+fecha_hora_cancelacion DATETIME NULL,
+id_empleado_cancelo INT NULL,
+PRIMARY KEY (id_instancia),
+INDEX idx_instancias_fecha_cancelacion (fecha_hora_cancelacion),
+CONSTRAINT chk_instancia_estado
+CHECK (estado IN ('Activa','Cancelada')),
+CONSTRAINT chk_instancia_estado_pago
+CHECK (estado_pago IN ('Pendiente','Pagado','Cuenta Corriente')),
+CONSTRAINT chk_instancia_forma_pago
+CHECK (
+forma_pago IS NULL OR
+forma_pago IN ('Efectivo','Tarjeta','Transferencia','MercadoPago')
+),
+CONSTRAINT fk_instancia_turno
+FOREIGN KEY (id_turno) REFERENCES turnos_reservados(id_turno)
+ON DELETE CASCADE,
+
+===== PAGE 13 =====
+CONSTRAINT fk_instancia_horario
+FOREIGN KEY (id_horario) REFERENCES horarios_cancha(id_horario),
+CONSTRAINT fk_instancia_empleado_cancelo
+FOREIGN KEY (id_empleado_cancelo) REFERENCES empleados(id_empleado)
+ON DELETE SET NULL
+ON UPDATE CASCADE
+) ENGINE=InnoDB;
+-- ============================================================
+-- VENTAS
+-- ============================================================
+-- La columna id_caja conserva el nombre histórico, pero contiene
+-- el ID de turnos_caja.id_turno_caja.
+CREATE TABLE ventas (
+id_venta INT NOT NULL AUTO_INCREMENT,
+id_venta_padre INT NULL,
+id_caja INT NOT NULL,
+id_cliente INT NOT NULL,
+id_empleado INT NOT NULL,
+fecha_venta DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+subtotal DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+
+===== PAGE 14 =====
+iva DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+total DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+tipo_comprobante CHAR(1) NOT NULL DEFAULT 'B',
+forma_pago VARCHAR(20) NOT NULL,
+estado VARCHAR(10) NOT NULL DEFAULT 'Activa',
+pagado TINYINT(1) NOT NULL DEFAULT 1,
+PRIMARY KEY (id_venta),
+INDEX idx_ventas_padre (id_venta_padre),
+INDEX idx_ventas_pagado (pagado),
+CONSTRAINT chk_venta_comprobante
+CHECK (tipo_comprobante IN ('A','B','C','T','R')),
+CONSTRAINT chk_venta_forma_pago
+CHECK (
+forma_pago IN (
+'Efectivo','Tarjeta','Transferencia',
+'MercadoPago','Cuenta Corriente'
+)
+),
+CONSTRAINT chk_venta_estado
+CHECK (estado IN ('Activa','Anulada')),
+CONSTRAINT fk_venta_padre
+FOREIGN KEY (id_venta_padre) REFERENCES ventas(id_venta)
+
+===== PAGE 15 =====
+ON DELETE SET NULL ON UPDATE CASCADE,
+CONSTRAINT fk_venta_turno_caja
+FOREIGN KEY (id_caja) REFERENCES turnos_caja(id_turno_caja),
+CONSTRAINT fk_venta_cliente
+FOREIGN KEY (id_cliente) REFERENCES clientes(id_cliente),
+CONSTRAINT fk_venta_empleado
+FOREIGN KEY (id_empleado) REFERENCES empleados(id_empleado)
+) ENGINE=InnoDB;
+CREATE TABLE detalles_venta (
+id_detalle INT NOT NULL AUTO_INCREMENT,
+id_venta INT NOT NULL,
+id_movimiento INT NULL,
+id_producto INT NULL,
+id_turno INT NULL,
+precio_unitario DECIMAL(12,2) NOT NULL,
+subtotal DECIMAL(12,2) NOT NULL,
+pagado TINYINT(1) NOT NULL DEFAULT 0,
+PRIMARY KEY (id_detalle),
+INDEX idx_detalle_producto_pagado (id_producto, pagado),
+INDEX idx_detalle_movimiento (id_movimiento),
+CONSTRAINT chk_detalle_tipo
+
+===== PAGE 16 =====
+CHECK (
+(id_producto IS NOT NULL AND id_turno IS NULL) OR
+(id_producto IS NULL AND id_turno IS NOT NULL)
+),
+CONSTRAINT fk_detalle_venta
+FOREIGN KEY (id_venta) REFERENCES ventas(id_venta)
+ON DELETE CASCADE,
+CONSTRAINT fk_detalle_producto
+FOREIGN KEY (id_producto) REFERENCES productos(id_producto),
+CONSTRAINT fk_detalle_turno
+FOREIGN KEY (id_turno) REFERENCES turnos_reservados(id_turno)
+) ENGINE=InnoDB;
+-- ============================================================
+-- COMPRAS A PROVEEDORES
+-- ============================================================
+CREATE TABLE compras (
+id_compra INT NOT NULL AUTO_INCREMENT,
+id_proveedor INT NOT NULL,
+id_empleado INT NOT NULL,
+fecha_compra DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+===== PAGE 17 =====
+numero_comprobante VARCHAR(30) NULL,
+total DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+anulada TINYINT(1) NOT NULL DEFAULT 0,
+PRIMARY KEY (id_compra),
+INDEX idx_compras_fecha (fecha_compra),
+INDEX idx_compras_proveedor_fecha (id_proveedor, fecha_compra),
+CONSTRAINT fk_compra_proveedor
+FOREIGN KEY (id_proveedor) REFERENCES proveedores(id_proveedor),
+CONSTRAINT fk_compra_empleado
+FOREIGN KEY (id_empleado) REFERENCES empleados(id_empleado)
+) ENGINE=InnoDB;
+CREATE TABLE detalles_compra (
+id_detalle_compra INT NOT NULL AUTO_INCREMENT,
+id_compra INT NOT NULL,
+id_producto INT NOT NULL,
+cantidad INT NOT NULL DEFAULT 1,
+precio_unitario DECIMAL(12,2) NOT NULL,
+subtotal DECIMAL(12,2) NOT NULL,
+-- Estado del producto antes de registrar esta compra.
+-- Se usa para restaurar costo, precio de venta y proveedor al anular la compra.
+
+===== PAGE 18 =====
+costo_anterior DECIMAL(12,2) NULL,
+precio_venta_anterior DECIMAL(12,2) NULL,
+id_proveedor_anterior INT NULL,
+PRIMARY KEY (id_detalle_compra),
+UNIQUE KEY uq_detalle_compra_producto (id_compra, id_producto),
+CONSTRAINT chk_detalle_compra_cantidad
+CHECK (cantidad > 0),
+CONSTRAINT chk_detalle_compra_precio
+CHECK (precio_unitario > 0),
+CONSTRAINT fk_detalle_compra_compra
+FOREIGN KEY (id_compra) REFERENCES compras(id_compra)
+ON DELETE CASCADE,
+CONSTRAINT fk_detalle_compra_producto
+FOREIGN KEY (id_producto) REFERENCES productos(id_producto),
+CONSTRAINT fk_detalle_compra_proveedor_anterior
+FOREIGN KEY (id_proveedor_anterior) REFERENCES proveedores(id_proveedor)
+ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB;
+-- ============================================================
+-- CUENTA CORRIENTE
+
+===== PAGE 19 =====
+-- ============================================================
+-- id_caja conserva el nombre de columna antiguo y apunta al turno.
+CREATE TABLE movimientos_cuenta_corriente (
+id_movimiento INT NOT NULL AUTO_INCREMENT,
+id_cliente INT NOT NULL,
+id_caja INT NOT NULL,
+id_venta INT NULL,
+id_instancia_turno INT NULL,
+id_empleado INT NOT NULL,
+fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+tipo VARCHAR(10) NOT NULL,
+tipodepago VARCHAR(20) NULL,
+monto DECIMAL(12,2) NOT NULL,
+saldo_posterior DECIMAL(12,2) NOT NULL,
+PRIMARY KEY (id_movimiento),
+INDEX idx_mov_cc_cliente_fecha (id_cliente, fecha),
+CONSTRAINT chk_mov_tipo
+CHECK (tipo IN ('Cargo','Pago')),
+CONSTRAINT chk_mov_tipodepago
+CHECK (
+tipodepago IS NULL OR
+
+===== PAGE 20 =====
+tipodepago IN ('Efectivo','Tarjeta','Transferencia','MercadoPago')
+),
+CONSTRAINT fk_mov_cliente
+FOREIGN KEY (id_cliente) REFERENCES clientes(id_cliente),
+CONSTRAINT fk_mov_turno_caja
+FOREIGN KEY (id_caja) REFERENCES turnos_caja(id_turno_caja),
+CONSTRAINT fk_mov_venta
+FOREIGN KEY (id_venta) REFERENCES ventas(id_venta),
+CONSTRAINT fk_mov_instancia
+FOREIGN KEY (id_instancia_turno) REFERENCES instancias_turno(id_instancia),
+CONSTRAINT fk_mov_empleado
+FOREIGN KEY (id_empleado) REFERENCES empleados(id_empleado)
+) ENGINE=InnoDB;
+ALTER TABLE detalles_venta
+ADD CONSTRAINT fk_detalle_movimiento
+FOREIGN KEY (id_movimiento)
+REFERENCES movimientos_cuenta_corriente(id_movimiento)
+ON DELETE SET NULL ON UPDATE CASCADE;
+-- ============================================================
+-- DATOS DE EJEMPLO
+
+===== PAGE 21 =====
+-- ============================================================
+INSERT INTO personas
+(nombre, apellido, dni, es_empleado, activo)
+VALUES
+('Admin', 'Sistema', '12345678', 1, 1),
+('Empleado', 'Uno', '87654321', 1, 1),
+('Empleado', 'Dos', '79461358', 1, 1);
+INSERT INTO empleados (id_persona, nombre_usuario, contrasena, rol)
+VALUES
+((SELECT id_persona FROM personas WHERE dni = '12345678'), 'admin',
+'12345678', 'Admin'),
+((SELECT id_persona FROM personas WHERE dni = '87654321'), 'empleado1',
+'87654321', 'Empleado'),
+((SELECT id_persona FROM personas WHERE dni = '79461358'), 'empleado2',
+'79461358', 'Empleado');
+-- Crea la caja fija para cada empleado cargado.
+INSERT INTO cajas (id_empleado)
+SELECT id_empleado FROM empleados;
+-- Client names and tax fields in this seed are fictitious test data only.
+
+===== PAGE 22 =====
+-- CUIT check digits are mathematically valid; no real assignment or tax status is
+asserted.
+INSERT INTO personas (nombre, apellido, dni, cuit, condicion_iva, es_cliente, activo)
+VALUES ('Consumidor', 'Final', '00000000', '20-00000000-1', 'Consumidor Final', 1, 1);
+INSERT INTO clientes (id_persona, email, saldo_cuenta_corriente)
+VALUES (
+(SELECT id_persona FROM personas WHERE dni = '00000000'),
+'cf@cantinapadel.com',
+0.00
+);
+INSERT INTO categorias (nombre, activa, porcentaje_ganancia)
+VALUES
+('Bebidas', 1, 30.00),
+('Snacks', 1, 30.00),
+('Lacteos', 1, 30.00),
+('Sin Categoria', 1, 30.00),
+('Hora Padel', 1, 30.00),
+('Varios', 1, 0.00),
+('Indumentaria y Equipamiento', 1, 35.00),
+('Grip y Accesorios', 1, 40.00);
+INSERT INTO marcas (nombre, activa)
+
+===== PAGE 23 =====
+VALUES
+('Coca-Cola', 1),
+('Gatorade', 1),
+('Villavicencio', 1),
+('Lay''s', 1),
+('BULLPADEL', 1),
+('Head', 1),
+('Saladix', 1),
+('Sin Marca', 1);
+INSERT INTO personas
+(nombre, apellido, dni, cuit, condicion_iva, telefono, direccion, activo, es_proveedor)
+VALUES
+('Juan', 'Pérez', '25111222', '20-25111222-9', 'Responsable Inscripto', '1144445555',
+'Av. Corrientes 1234', 1, 1),
+('Carlos', 'Gómez', '28333444', '30-28333444-8', 'Responsable Inscripto',
+'1133332222', 'Calle Falsa 123', 1, 1);
+INSERT INTO proveedores (id_persona, nombre_empresa)
+VALUES
+((SELECT id_persona FROM personas WHERE dni = '25111222'), 'Distribuidora
+Bebidas S.A.'),
+((SELECT id_persona FROM personas WHERE dni = '28333444'), 'Padel Supplies
+SRL');
+
+===== PAGE 24 =====
+INSERT INTO personas
+(nombre, apellido, dni, cuit, condicion_iva, telefono, direccion, activo, es_cliente)
+VALUES
+('Lucas', 'Fernández', '38123456', '20-38123456-9', 'Consumidor Final', '1155667788',
+'San Martín 450', 1, 1),
+('Mariana', 'López', '40987654', '23-40987654-4', 'Consumidor Final', '1122334455',
+'Belgrano 890', 1, 1),
+('Roberto', 'Rossi', '32111999', '23-32111999-9', 'Monotributista', '1199887766', 'Mitre
+12', 1, 1);
+INSERT INTO clientes (id_persona, email, saldo_cuenta_corriente)
+VALUES
+((SELECT id_persona FROM personas WHERE dni = '38123456'),
+'lucas.f@gmail.com', 0.00),
+((SELECT id_persona FROM personas WHERE dni = '40987654'),
+'mariana.lopez@hotmail.com', 0.00),
+((SELECT id_persona FROM personas WHERE dni = '32111999'),
+'rrossi@empresa.com', 0.00);
+INSERT INTO productos
+(id_categoria, nombre, precio_venta, activo)
+SELECT id_categoria, 'Hora Padel', 5000.00, 1
+FROM categorias
+WHERE nombre = 'Hora Padel';
+
+===== PAGE 25 =====
+INSERT INTO productos
+(id_categoria, nombre, precio_venta, activo)
+SELECT id_categoria, 'Media hora Padel', 2500.00, 1
+FROM categorias
+WHERE nombre = 'Hora Padel';
+INSERT INTO canchas (nombre, id_producto, activa)
+SELECT 'Cancha 1', id_producto, 1
+FROM productos
+WHERE nombre = 'Hora Padel';
+INSERT INTO productos
+(id_categoria, id_marca, id_proveedor, nombre, codigo_barras, precio_costo,
+precio_venta, stock_actual, stock_minimo, activo)
+VALUES
+((SELECT id_categoria FROM categorias WHERE nombre = 'Bebidas'), (SELECT
+id_marca FROM marcas WHERE nombre = 'Coca-Cola'), 1, 'Coca Cola 500ml',
+'7790001001', 800.00, 1040.00, 48, 12, 1),
+((SELECT id_categoria FROM categorias WHERE nombre = 'Bebidas'), (SELECT
+id_marca FROM marcas WHERE nombre = 'Gatorade'), 1, 'Gatorade Manzana 500ml',
+'7790001002', 1000.00, 1300.00, 24, 6, 1),
+((SELECT id_categoria FROM categorias WHERE nombre = 'Bebidas'), (SELECT
+id_marca FROM marcas WHERE nombre = 'Villavicencio'), 1, 'Agua Mineral Sin Gas
+500ml', '7790001003', 400.00, 520.00, 60, 20, 1),
+
+===== PAGE 26 =====
+((SELECT id_categoria FROM categorias WHERE nombre = 'Snacks'), (SELECT
+id_marca FROM marcas WHERE nombre = 'Lay''s'), 1, 'Papas Klasicas Lay''s 95g',
+'7790002001', 1200.00, 1560.00, 15, 5, 1),
+((SELECT id_categoria FROM categorias WHERE nombre = 'Snacks'), (SELECT
+id_marca FROM marcas WHERE nombre = 'Saladix'), 1, 'Snack Saladix Picadas 80g',
+'7790002002', 700.00, 910.00, 30, 10, 1),
+((SELECT id_categoria FROM categorias WHERE nombre = 'Grip y Accesorios'),
+(SELECT id_marca FROM marcas WHERE nombre = 'BULLPADEL'), 2, 'Overgrip
+Bullpadel x3', '7790003001', 2500.00, 3500.00, 20, 5, 1),
+((SELECT id_categoria FROM categorias WHERE nombre = 'Grip y Accesorios'),
+(SELECT id_marca FROM marcas WHERE nombre = 'Head'), 2, 'Tubo de Pelotas Head
+Pádel Pro', '7790003002', 7000.00, 9800.00, 12, 4, 1);
+-- Catalogo reducido y orientado a una cantina de club de padel.
+-- Se incluyen bebidas individuales, snacks, galletitas, golosinas y comidas listas.
+-- Los accesorios de padel principales ya se cargan en el INSERT inicial de productos.
+-- Precios ilustrativos en pesos argentinos; actualizar con costos reales.
+INSERT INTO categorias (nombre,activa,porcentaje_ganancia) VALUES
+('Galletitas',1,30.00),
+('Golosinas',1,35.00),
+('Sandwiches y Comidas',1,35.00);
+INSERT INTO marcas (nombre,activa) VALUES
+('Pepsi',1),
+('Manaos',1),
+('Pritty',1),
+('Secco',1),
+('Cunnington',1),
+('Eco de los Andes',1),
+
+===== PAGE 27 =====
+('Aquarius',1),
+('Doritos',1),
+('Cheetos',1),
+('Mani King',1),
+('Pehuamar',1),
+('Krachitos',1),
+('Bagley',1),
+('Oreo',1),
+('Terrabusi',1),
+('Don Satur',1),
+('Arcor',1),
+('Mogul',1),
+('Georgalos',1),
+('Lheritier',1),
+('Dos Corazones',1),
+('Swift',1),
+('Paty',1),
+('Paladini',1),
+('Granja Tres Arroyos',1),
+('Hellmanns',1);
+CREATE TEMPORARY TABLE tmp_catalogo_seed (
+categoria VARCHAR(100),
+marca VARCHAR(100),
+
+===== PAGE 28 =====
+nombre_base VARCHAR(150),
+grupo_variante VARCHAR(20),
+costo_base DECIMAL(12,2)
+) ENGINE=Memory;
+INSERT INTO tmp_catalogo_seed VALUES
+('Bebidas','Coca-Cola','Gaseosa cola','bebida',950),
+('Bebidas','Pepsi','Gaseosa cola sin azucar','bebida',1025),
+('Bebidas','Manaos','Gaseosa lima-limon','bebida',850),
+('Bebidas','Pritty','Gaseosa lima-limon','bebida',900),
+('Bebidas','Cunnington','Agua tonica','bebida',1000),
+('Bebidas','Eco de los Andes','Agua mineral sin gas','bebida',650),
+('Bebidas','Aquarius','Agua saborizada','bebida',900),
+('Bebidas','Gatorade','Bebida isotónica','bebida',1100),
+('Snacks','Lay''s','Papas clasicas','snack',800),
+('Snacks','Doritos','Nachos sabor queso','snack',950),
+('Snacks','Cheetos','Snack de queso','snack',900),
+('Snacks','Saladix','Palitos salados','snack',750),
+('Snacks','Mani King','Mani salado','snack',850),
+('Snacks','Pehuamar','Mani tostado','snack',900),
+('Snacks','Krachitos','Papas pay','snack',800),
+('Galletitas','Bagley','Galletitas surtidas','galletita',700),
+('Galletitas','Oreo','Galletitas rellenas','galletita',775),
+('Galletitas','Terrabusi','Galletitas de chocolate','galletita',850),
+('Galletitas','Don Satur','Bizcochos salados','galletita',925),
+
+===== PAGE 29 =====
+('Galletitas','Bagley','Pepas de membrillo','galletita',850),
+('Galletitas','Terrabusi','Vainillas','galletita',800),
+('Golosinas','Arcor','Chocolate con leche','golosina',900),
+('Golosinas','Mogul','Gomitas frutales','golosina',700),
+('Golosinas','Georgalos','Mantecol','golosina',950),
+('Golosinas','Lheritier','Chupetin frutal','golosina',350),
+('Golosinas','Dos Corazones','Alfajor simple','golosina',800),
+('Golosinas','Terrabusi','Alfajor triple','golosina',1000),
+('Sandwiches y Comidas','Sin Marca','Hamburguesa completa','comida',2800),
+('Sandwiches y Comidas','Sin Marca','Pancho con aderezos','comida',1500),
+('Sandwiches y Comidas','Sin Marca','Tostado de jamon y queso','comida',1900),
+('Sandwiches y Comidas','Sin Marca','Sandwich de miga','comida',1700),
+('Sandwiches y Comidas','Sin Marca','Porcion de papas fritas','comida',1600),
+('Sandwiches y Comidas','Sin Marca','Pizza individual','comida',2200);
+CREATE TEMPORARY TABLE tmp_variantes (
+grupo_variante VARCHAR(20),
+sufijo VARCHAR(40),
+factor DECIMAL(6,3),
+orden INT
+) ENGINE=Memory;
+INSERT INTO tmp_variantes VALUES
+('bebida','500 ml',0.85,1),
+('bebida','600 ml',1,2),
+('bebida','1 L',1.45,3),
+
+===== PAGE 30 =====
+('bebida','1.5 L',1.9,4),
+('bebida','2 L',2.2,5),
+('snack','45 g',0.75,1),
+('snack','80 g',1,2),
+('snack','100 g',1.2,3),
+('snack','150 g',1.65,4),
+('galletita','100 g',0.7,1),
+('galletita','120 g',0.85,2),
+('galletita','150 g',1,3),
+('galletita','170 g',1.15,4),
+('golosina','25 g',0.55,1),
+('golosina','50 g',1,2),
+('golosina','70 g',1.25,3),
+('comida','unidad',1,1);
+INSERT INTO productos
+(id_categoria,id_marca,id_proveedor,nombre,codigo_barras,precio_costo,precio_venta,s
+tock_actual,stock_minimo,activo)
+SELECT c.id_categoria,m.id_marca,pr.id_proveedor,CONCAT(s.nombre_base,'
+',v.sufijo),
+CONCAT('779',LPAD(9000000000+ROW_NUMBER() OVER(ORDER BY
+s.categoria,s.nombre_base,v.orden),10,'0')),
+ROUND(s.costo_base*v.factor,2),ROUND(ROUND(s.costo_base*v.factor*(1+c.porcentaj
+e_ganancia/100)/10)*10,2),
+MOD(ROW_NUMBER() OVER(ORDER BY
+s.categoria,s.nombre_base,v.orden)*7,46)+5,
+
+===== PAGE 31 =====
+MOD(ROW_NUMBER() OVER(ORDER BY s.categoria,s.nombre_base,v.orden),8)+3,1
+FROM tmp_catalogo_seed s JOIN tmp_variantes v ON
+v.grupo_variante=s.grupo_variante
+JOIN categorias c ON c.nombre=s.categoria JOIN marcas m ON m.nombre=s.marca
+JOIN proveedores pr ON pr.nombre_empresa='Distribuidora Bebidas S.A.';
+DROP TEMPORARY TABLE tmp_variantes;
+DROP TEMPORARY TABLE tmp_catalogo_seed;
+-- Producto adicional solicitado: Caramelos
+INSERT INTO productos
+(id_categoria, id_marca, id_proveedor, nombre, codigo_barras, precio_costo,
+precio_venta, stock_actual, stock_minimo, activo)
+SELECT
+(SELECT id_categoria FROM categorias WHERE nombre = 'Varios' ORDER BY
+id_categoria LIMIT 1),
+(SELECT id_marca FROM marcas WHERE nombre = 'Sin Marca' ORDER BY
+id_marca LIMIT 1),
+(SELECT id_proveedor FROM proveedores WHERE nombre_empresa =
+'Distribuidora Bebidas S.A.' ORDER BY id_proveedor LIMIT 1),
+'Caramelos', NULL, 350.00, 500.00, 30, 5, 1;
+INSERT INTO horarios_cancha (id_cancha, dia_semana, hora_inicio, hora_fin, activo)
+VALUES
+(1, 'Lunes', '16:00:00', '17:00:00', 1),
+(1, 'Lunes', '17:00:00', '18:00:00', 1),
+(1, 'Lunes', '18:00:00', '19:00:00', 1),
+(1, 'Lunes', '19:00:00', '20:00:00', 1),
+(1, 'Lunes', '20:00:00', '21:00:00', 1),
+(1, 'Lunes', '21:00:00', '22:00:00', 1),
+
+===== PAGE 32 =====
+(1, 'Martes', '16:00:00', '17:00:00', 1),
+(1, 'Martes', '17:00:00', '18:00:00', 1),
+(1, 'Martes', '18:00:00', '19:00:00', 1),
+(1, 'Martes', '19:00:00', '20:00:00', 1),
+(1, 'Martes', '20:00:00', '21:00:00', 1),
+(1, 'Martes', '21:00:00', '22:00:00', 1);
+-- ============================================================
+-- CLIENTES, PROVEEDORES Y TURNOS DE DEMOSTRACION
+-- Datos anonimos/ficticios para Presidencia Roque Saenz Pena, Chaco.
+-- ============================================================
+-- Evita el error MySQL 1137 ("Can't reopen table") usando tablas temporales
+-- separadas para cada posición del número.
+DROP TEMPORARY TABLE IF EXISTS tmp_numeros;
+DROP TEMPORARY TABLE IF EXISTS tmp_digitos_a;
+DROP TEMPORARY TABLE IF EXISTS tmp_digitos_b;
+
+===== PAGE 33 =====
+DROP TEMPORARY TABLE IF EXISTS tmp_digitos_c;
+DROP TEMPORARY TABLE IF EXISTS tmp_digitos;
+CREATE TEMPORARY TABLE tmp_digitos_a (n TINYINT NOT NULL PRIMARY KEY);
+CREATE TEMPORARY TABLE tmp_digitos_b (n TINYINT NOT NULL PRIMARY KEY);
+CREATE TEMPORARY TABLE tmp_digitos_c (n TINYINT NOT NULL PRIMARY KEY);
+INSERT INTO tmp_digitos_a (n) VALUES (0),(1),(2),(3),(4),(5),(6),(7),(8),(9);
+INSERT INTO tmp_digitos_b (n) VALUES (0),(1),(2),(3),(4),(5),(6),(7),(8),(9);
+INSERT INTO tmp_digitos_c (n) VALUES (0),(1),(2),(3),(4),(5),(6),(7),(8),(9);
+CREATE TEMPORARY TABLE tmp_numeros (n INT NOT NULL PRIMARY KEY);
+INSERT INTO tmp_numeros (n)
+SELECT a.n * 100 + b.n * 10 + c.n + 1
+FROM tmp_digitos_a a CROSS JOIN tmp_digitos_b b CROSS JOIN tmp_digitos_c c
+WHERE a.n * 100 + b.n * 10 + c.n + 1 <= 120;
+-- 120 fictional Argentine client identities for test data; emails remain unique .test
+addresses.
+-- CUIT check digits are valid by modulo 11 only; no real assignment or tax status is
+asserted.
+INSERT INTO personas
+(nombre, apellido, dni, cuit, condicion_iva, telefono, direccion, activo, es_cliente)
+VALUES
+('Sofía', 'Álvarez', '45000001', '27-45000001-4', 'Responsable Inscripto',
+'3644-5000001', 'Calle 11 N 501, Saenz Pena', 1, 1),
+('Mateo', 'Álvarez', '45000002', '20-45000002-8', 'Responsable No Inscripto',
+'3644-5000002', 'Calle 12 N 502, Saenz Pena', 1, 1),
+('Valentina', 'Álvarez', '45000003', '27-45000003-0', 'Inscripto Exterior',
+'3644-5000003', 'Calle 13 N 503, Saenz Pena', 1, 1),
+
+===== PAGE 34 =====
+('Benjamín', 'Álvarez', '45000004', '20-45000004-4', 'No Responsable',
+'3644-5000004', 'Calle 14 N 504, Saenz Pena', 1, 1),
+('Martina', 'Álvarez', '45000005', '27-45000005-7', 'IVA Exento', '3644-5000005', 'Calle
+15 N 505, Saenz Pena', 1, 1),
+('Joaquín', 'Álvarez', '45000006', '20-45000006-0', 'Consumidor Final', '3644-5000006',
+'Calle 16 N 506, Saenz Pena', 1, 1),
+('Camila', 'Álvarez', '45000007', '27-45000007-3', 'Monotributista', '3644-5000007',
+'Calle 17 N 507, Saenz Pena', 1, 1),
+('Tomás', 'Álvarez', '45000008', '20-45000008-7', 'Sujeto No Categorizado',
+'3644-5000008', 'Calle 18 N 508, Saenz Pena', 1, 1),
+('Lucía', 'Álvarez', '45000009', '20-45000009-5', 'Proveedor del Exterior',
+'3644-5000009', 'Calle 19 N 509, Saenz Pena', 1, 1),
+('Santiago', 'Álvarez', '45000010', '20-45000010-9', 'Cliente del Exterior',
+'3644-5000010', 'Calle 20 N 510, Saenz Pena', 1, 1),
+('Agustina', 'Álvarez', '45000011', '27-45000011-1', 'IVA Liberado', '3644-5000011',
+'Calle 21 N 511, Saenz Pena', 1, 1),
+('Nicolás', 'Álvarez', '45000012', '20-45000012-5', 'Pequeño Contribuyente Eventual',
+'3644-5000012', 'Calle 22 N 512, Saenz Pena', 1, 1),
+('Catalina', 'Álvarez', '45000013', '27-45000013-8', 'Responsable Inscripto',
+'3644-5000013', 'Calle 23 N 513, Saenz Pena', 1, 1),
+('Bautista', 'Álvarez', '45000014', '20-45000014-1', 'Responsable No Inscripto',
+'3644-5000014', 'Calle 24 N 514, Saenz Pena', 1, 1),
+('Julieta', 'Álvarez', '45000015', '27-45000015-4', 'Inscripto Exterior', '3644-5000015',
+'Calle 25 N 515, Saenz Pena', 1, 1),
+('Facundo', 'Álvarez', '45000016', '20-45000016-8', 'No Responsable', '3644-5000016',
+'Calle 26 N 516, Saenz Pena', 1, 1),
+('Emilia', 'Álvarez', '45000017', '27-45000017-0', 'IVA Exento', '3644-5000017', 'Calle
+27 N 517, Saenz Pena', 1, 1),
+('Lautaro', 'Álvarez', '45000018', '20-45000018-4', 'Consumidor Final', '3644-5000018',
+'Calle 28 N 518, Saenz Pena', 1, 1),
+('Milagros', 'Álvarez', '45000019', '27-45000019-7', 'Monotributista', '3644-5000019',
+'Calle 29 N 519, Saenz Pena', 1, 1),
+('Thiago', 'Álvarez', '45000020', '20-45000020-6', 'Sujeto No Categorizado',
+'3644-5000020', 'Calle 30 N 520, Saenz Pena', 1, 1),
+('Delfina', 'Álvarez', '45000021', '27-45000021-9', 'Proveedor del Exterior',
+'3644-5000021', 'Calle 31 N 521, Saenz Pena', 1, 1),
+('Franco', 'Álvarez', '45000022', '20-45000022-2', 'Cliente del Exterior',
+'3644-5000022', 'Calle 32 N 522, Saenz Pena', 1, 1),
+('Malena', 'Álvarez', '45000023', '27-45000023-5', 'IVA Liberado', '3644-5000023',
+'Calle 33 N 523, Saenz Pena', 1, 1),
+('Ignacio', 'Álvarez', '45000024', '20-45000024-9', 'Pequeño Contribuyente Eventual',
+'3644-5000024', 'Calle 34 N 524, Saenz Pena', 1, 1),
+('Sofía', 'Benítez', '45000025', '27-45000025-1', 'Responsable Inscripto',
+'3644-5000025', 'Calle 35 N 525, Saenz Pena', 1, 1),
+
+===== PAGE 35 =====
+('Mateo', 'Benítez', '45000026', '20-45000026-5', 'Responsable No Inscripto',
+'3644-5000026', 'Calle 36 N 526, Saenz Pena', 1, 1),
+('Valentina', 'Benítez', '45000027', '27-45000027-8', 'Inscripto Exterior',
+'3644-5000027', 'Calle 37 N 527, Saenz Pena', 1, 1),
+('Benjamín', 'Benítez', '45000028', '20-45000028-1', 'No Responsable',
+'3644-5000028', 'Calle 38 N 528, Saenz Pena', 1, 1),
+('Martina', 'Benítez', '45000029', '27-45000029-4', 'IVA Exento', '3644-5000029', 'Calle
+39 N 529, Saenz Pena', 1, 1),
+('Joaquín', 'Benítez', '45000030', '20-45000030-3', 'Consumidor Final', '3644-5000030',
+'Calle 40 N 530, Saenz Pena', 1, 1),
+('Camila', 'Benítez', '45000031', '27-45000031-6', 'Monotributista', '3644-5000031',
+'Calle 41 N 531, Saenz Pena', 1, 1),
+('Tomás', 'Benítez', '45000032', '27-45000032-4', 'Sujeto No Categorizado',
+'3644-5000032', 'Calle 42 N 532, Saenz Pena', 1, 1),
+('Lucía', 'Benítez', '45000033', '27-45000033-2', 'Proveedor del Exterior',
+'3644-5000033', 'Calle 43 N 533, Saenz Pena', 1, 1),
+('Santiago', 'Benítez', '45000034', '20-45000034-6', 'Cliente del Exterior',
+'3644-5000034', 'Calle 44 N 534, Saenz Pena', 1, 1),
+('Agustina', 'Benítez', '45000035', '27-45000035-9', 'IVA Liberado', '3644-5000035',
+'Calle 45 N 535, Saenz Pena', 1, 1),
+('Nicolás', 'Benítez', '45000036', '20-45000036-2', 'Pequeño Contribuyente Eventual',
+'3644-5000036', 'Calle 46 N 536, Saenz Pena', 1, 1),
+('Catalina', 'Benítez', '45000037', '27-45000037-5', 'Responsable Inscripto',
+'3644-5000037', 'Calle 47 N 537, Saenz Pena', 1, 1),
+('Bautista', 'Benítez', '45000038', '20-45000038-9', 'Responsable No Inscripto',
+'3644-5000038', 'Calle 48 N 538, Saenz Pena', 1, 1),
+('Julieta', 'Benítez', '45000039', '27-45000039-1', 'Inscripto Exterior', '3644-5000039',
+'Calle 49 N 539, Saenz Pena', 1, 1),
+('Facundo', 'Benítez', '45000040', '20-45000040-0', 'No Responsable', '3644-5000040',
+'Calle 50 N 540, Saenz Pena', 1, 1),
+('Emilia', 'Benítez', '45000041', '27-45000041-3', 'IVA Exento', '3644-5000041', 'Calle
+51 N 541, Saenz Pena', 1, 1),
+('Lautaro', 'Benítez', '45000042', '20-45000042-7', 'Consumidor Final', '3644-5000042',
+'Calle 52 N 542, Saenz Pena', 1, 1),
+('Milagros', 'Benítez', '45000043', '20-45000043-5', 'Monotributista', '3644-5000043',
+'Calle 53 N 543, Saenz Pena', 1, 1),
+('Thiago', 'Benítez', '45000044', '20-45000044-3', 'Sujeto No Categorizado',
+'3644-5000044', 'Calle 54 N 544, Saenz Pena', 1, 1),
+('Delfina', 'Benítez', '45000045', '27-45000045-6', 'Proveedor del Exterior',
+'3644-5000045', 'Calle 55 N 545, Saenz Pena', 1, 1),
+('Franco', 'Benítez', '45000046', '27-45000046-4', 'Cliente del Exterior',
+'3644-5000046', 'Calle 56 N 546, Saenz Pena', 1, 1),
+('Malena', 'Benítez', '45000047', '27-45000047-2', 'IVA Liberado', '3644-5000047',
+'Calle 57 N 547, Saenz Pena', 1, 1),
+
+===== PAGE 36 =====
+('Ignacio', 'Benítez', '45000048', '20-45000048-6', 'Pequeño Contribuyente Eventual',
+'3644-5000048', 'Calle 58 N 548, Saenz Pena', 1, 1),
+('Sofía', 'Castro', '45000049', '27-45000049-9', 'Responsable Inscripto',
+'3644-5000049', 'Calle 59 N 549, Saenz Pena', 1, 1),
+('Mateo', 'Castro', '45000050', '20-45000050-8', 'Responsable No Inscripto',
+'3644-5000050', 'Calle 10 N 550, Saenz Pena', 1, 1),
+('Valentina', 'Castro', '45000051', '27-45000051-0', 'Inscripto Exterior', '3644-5000051',
+'Calle 11 N 551, Saenz Pena', 1, 1),
+('Benjamín', 'Castro', '45000052', '20-45000052-4', 'No Responsable', '3644-5000052',
+'Calle 12 N 552, Saenz Pena', 1, 1),
+('Martina', 'Castro', '45000053', '27-45000053-7', 'IVA Exento', '3644-5000053', 'Calle
+13 N 553, Saenz Pena', 1, 1),
+('Joaquín', 'Castro', '45000054', '20-45000054-0', 'Consumidor Final', '3644-5000054',
+'Calle 14 N 554, Saenz Pena', 1, 1),
+('Camila', 'Castro', '45000055', '27-45000055-3', 'Monotributista', '3644-5000055',
+'Calle 15 N 555, Saenz Pena', 1, 1),
+('Tomás', 'Castro', '45000056', '20-45000056-7', 'Sujeto No Categorizado',
+'3644-5000056', 'Calle 16 N 556, Saenz Pena', 1, 1),
+('Lucía', 'Castro', '45000057', '20-45000057-5', 'Proveedor del Exterior',
+'3644-5000057', 'Calle 17 N 557, Saenz Pena', 1, 1),
+('Santiago', 'Castro', '45000058', '20-45000058-3', 'Cliente del Exterior',
+'3644-5000058', 'Calle 18 N 558, Saenz Pena', 1, 1),
+('Agustina', 'Castro', '45000059', '27-45000059-6', 'IVA Liberado', '3644-5000059',
+'Calle 19 N 559, Saenz Pena', 1, 1),
+('Nicolás', 'Castro', '45000060', '20-45000060-5', 'Pequeño Contribuyente Eventual',
+'3644-5000060', 'Calle 20 N 560, Saenz Pena', 1, 1),
+('Catalina', 'Castro', '45000061', '27-45000061-8', 'Responsable Inscripto',
+'3644-5000061', 'Calle 21 N 561, Saenz Pena', 1, 1),
+('Bautista', 'Castro', '45000062', '20-45000062-1', 'Responsable No Inscripto',
+'3644-5000062', 'Calle 22 N 562, Saenz Pena', 1, 1),
+('Julieta', 'Castro', '45000063', '27-45000063-4', 'Inscripto Exterior', '3644-5000063',
+'Calle 23 N 563, Saenz Pena', 1, 1),
+('Facundo', 'Castro', '45000064', '20-45000064-8', 'No Responsable', '3644-5000064',
+'Calle 24 N 564, Saenz Pena', 1, 1),
+('Emilia', 'Castro', '45000065', '27-45000065-0', 'IVA Exento', '3644-5000065', 'Calle 25
+N 565, Saenz Pena', 1, 1),
+('Lautaro', 'Castro', '45000066', '20-45000066-4', 'Consumidor Final', '3644-5000066',
+'Calle 26 N 566, Saenz Pena', 1, 1),
+('Milagros', 'Castro', '45000067', '27-45000067-7', 'Monotributista', '3644-5000067',
+'Calle 27 N 567, Saenz Pena', 1, 1),
+('Thiago', 'Castro', '45000068', '20-45000068-0', 'Sujeto No Categorizado',
+'3644-5000068', 'Calle 28 N 568, Saenz Pena', 1, 1),
+('Delfina', 'Castro', '45000069', '27-45000069-3', 'Proveedor del Exterior',
+'3644-5000069', 'Calle 29 N 569, Saenz Pena', 1, 1),
+
+===== PAGE 37 =====
+('Franco', 'Castro', '45000070', '20-45000070-2', 'Cliente del Exterior', '3644-5000070',
+'Calle 30 N 570, Saenz Pena', 1, 1),
+('Malena', 'Castro', '45000071', '27-45000071-5', 'IVA Liberado', '3644-5000071', 'Calle
+31 N 571, Saenz Pena', 1, 1),
+('Ignacio', 'Castro', '45000072', '20-45000072-9', 'Pequeño Contribuyente Eventual',
+'3644-5000072', 'Calle 32 N 572, Saenz Pena', 1, 1),
+('Sofía', 'Domínguez', '45000073', '27-45000073-1', 'Responsable Inscripto',
+'3644-5000073', 'Calle 33 N 573, Saenz Pena', 1, 1),
+('Mateo', 'Domínguez', '45000074', '20-45000074-5', 'Responsable No Inscripto',
+'3644-5000074', 'Calle 34 N 574, Saenz Pena', 1, 1),
+('Valentina', 'Domínguez', '45000075', '27-45000075-8', 'Inscripto Exterior',
+'3644-5000075', 'Calle 35 N 575, Saenz Pena', 1, 1),
+('Benjamín', 'Domínguez', '45000076', '20-45000076-1', 'No Responsable',
+'3644-5000076', 'Calle 36 N 576, Saenz Pena', 1, 1),
+('Martina', 'Domínguez', '45000077', '27-45000077-4', 'IVA Exento', '3644-5000077',
+'Calle 37 N 577, Saenz Pena', 1, 1),
+('Joaquín', 'Domínguez', '45000078', '20-45000078-8', 'Consumidor Final',
+'3644-5000078', 'Calle 38 N 578, Saenz Pena', 1, 1),
+('Camila', 'Domínguez', '45000079', '27-45000079-0', 'Monotributista', '3644-5000079',
+'Calle 39 N 579, Saenz Pena', 1, 1),
+('Tomás', 'Domínguez', '45000080', '27-45000080-4', 'Sujeto No Categorizado',
+'3644-5000080', 'Calle 40 N 580, Saenz Pena', 1, 1),
+('Lucía', 'Domínguez', '45000081', '27-45000081-2', 'Proveedor del Exterior',
+'3644-5000081', 'Calle 41 N 581, Saenz Pena', 1, 1),
+('Santiago', 'Domínguez', '45000082', '20-45000082-6', 'Cliente del Exterior',
+'3644-5000082', 'Calle 42 N 582, Saenz Pena', 1, 1),
+('Agustina', 'Domínguez', '45000083', '27-45000083-9', 'IVA Liberado', '3644-5000083',
+'Calle 43 N 583, Saenz Pena', 1, 1),
+('Nicolás', 'Domínguez', '45000084', '20-45000084-2', 'Pequeño Contribuyente
+Eventual', '3644-5000084', 'Calle 44 N 584, Saenz Pena', 1, 1),
+('Catalina', 'Domínguez', '45000085', '27-45000085-5', 'Responsable Inscripto',
+'3644-5000085', 'Calle 45 N 585, Saenz Pena', 1, 1),
+('Bautista', 'Domínguez', '45000086', '20-45000086-9', 'Responsable No Inscripto',
+'3644-5000086', 'Calle 46 N 586, Saenz Pena', 1, 1),
+('Julieta', 'Domínguez', '45000087', '27-45000087-1', 'Inscripto Exterior',
+'3644-5000087', 'Calle 47 N 587, Saenz Pena', 1, 1),
+('Facundo', 'Domínguez', '45000088', '20-45000088-5', 'No Responsable',
+'3644-5000088', 'Calle 48 N 588, Saenz Pena', 1, 1),
+('Emilia', 'Domínguez', '45000089', '27-45000089-8', 'IVA Exento', '3644-5000089',
+'Calle 49 N 589, Saenz Pena', 1, 1),
+('Lautaro', 'Domínguez', '45000090', '20-45000090-7', 'Consumidor Final',
+'3644-5000090', 'Calle 50 N 590, Saenz Pena', 1, 1),
+('Milagros', 'Domínguez', '45000091', '20-45000091-5', 'Monotributista',
+'3644-5000091', 'Calle 51 N 591, Saenz Pena', 1, 1),
+
+===== PAGE 38 =====
+('Thiago', 'Domínguez', '45000092', '20-45000092-3', 'Sujeto No Categorizado',
+'3644-5000092', 'Calle 52 N 592, Saenz Pena', 1, 1),
+('Delfina', 'Domínguez', '45000093', '27-45000093-6', 'Proveedor del Exterior',
+'3644-5000093', 'Calle 53 N 593, Saenz Pena', 1, 1),
+('Franco', 'Domínguez', '45000094', '27-45000094-4', 'Cliente del Exterior',
+'3644-5000094', 'Calle 54 N 594, Saenz Pena', 1, 1),
+('Malena', 'Domínguez', '45000095', '27-45000095-2', 'IVA Liberado', '3644-5000095',
+'Calle 55 N 595, Saenz Pena', 1, 1),
+('Ignacio', 'Domínguez', '45000096', '20-45000096-6', 'Pequeño Contribuyente
+Eventual', '3644-5000096', 'Calle 56 N 596, Saenz Pena', 1, 1),
+('Sofía', 'Escobar', '45000097', '27-45000097-9', 'Responsable Inscripto',
+'3644-5000097', 'Calle 57 N 597, Saenz Pena', 1, 1),
+('Mateo', 'Escobar', '45000098', '20-45000098-2', 'Responsable No Inscripto',
+'3644-5000098', 'Calle 58 N 598, Saenz Pena', 1, 1),
+('Valentina', 'Escobar', '45000099', '27-45000099-5', 'Inscripto Exterior',
+'3644-5000099', 'Calle 59 N 599, Saenz Pena', 1, 1),
+('Benjamín', 'Escobar', '45000100', '20-45000100-8', 'No Responsable',
+'3644-5000100', 'Calle 10 N 600, Saenz Pena', 1, 1),
+('Martina', 'Escobar', '45000101', '27-45000101-0', 'IVA Exento', '3644-5000101', 'Calle
+11 N 601, Saenz Pena', 1, 1),
+('Joaquín', 'Escobar', '45000102', '20-45000102-4', 'Consumidor Final',
+'3644-5000102', 'Calle 12 N 602, Saenz Pena', 1, 1),
+('Camila', 'Escobar', '45000103', '27-45000103-7', 'Monotributista', '3644-5000103',
+'Calle 13 N 603, Saenz Pena', 1, 1),
+('Tomás', 'Escobar', '45000104', '20-45000104-0', 'Sujeto No Categorizado',
+'3644-5000104', 'Calle 14 N 604, Saenz Pena', 1, 1),
+('Lucía', 'Escobar', '45000105', '27-45000105-3', 'Proveedor del Exterior',
+'3644-5000105', 'Calle 15 N 605, Saenz Pena', 1, 1),
+('Santiago', 'Escobar', '45000106', '20-45000106-7', 'Cliente del Exterior',
+'3644-5000106', 'Calle 16 N 606, Saenz Pena', 1, 1),
+('Agustina', 'Escobar', '45000107', '20-45000107-5', 'IVA Liberado', '3644-5000107',
+'Calle 17 N 607, Saenz Pena', 1, 1),
+('Nicolás', 'Escobar', '45000108', '20-45000108-3', 'Pequeño Contribuyente Eventual',
+'3644-5000108', 'Calle 18 N 608, Saenz Pena', 1, 1),
+('Catalina', 'Escobar', '45000109', '27-45000109-6', 'Responsable Inscripto',
+'3644-5000109', 'Calle 19 N 609, Saenz Pena', 1, 1),
+('Bautista', 'Escobar', '45000110', '20-45000110-5', 'Responsable No Inscripto',
+'3644-5000110', 'Calle 20 N 610, Saenz Pena', 1, 1),
+('Julieta', 'Escobar', '45000111', '27-45000111-8', 'Inscripto Exterior', '3644-5000111',
+'Calle 21 N 611, Saenz Pena', 1, 1),
+('Facundo', 'Escobar', '45000112', '20-45000112-1', 'No Responsable', '3644-5000112',
+'Calle 22 N 612, Saenz Pena', 1, 1),
+('Emilia', 'Escobar', '45000113', '27-45000113-4', 'IVA Exento', '3644-5000113', 'Calle
+23 N 613, Saenz Pena', 1, 1),
+
+===== PAGE 39 =====
+('Lautaro', 'Escobar', '45000114', '20-45000114-8', 'Consumidor Final', '3644-5000114',
+'Calle 24 N 614, Saenz Pena', 1, 1),
+('Milagros', 'Escobar', '45000115', '27-45000115-0', 'Monotributista', '3644-5000115',
+'Calle 25 N 615, Saenz Pena', 1, 1),
+('Thiago', 'Escobar', '45000116', '20-45000116-4', 'Sujeto No Categorizado',
+'3644-5000116', 'Calle 26 N 616, Saenz Pena', 1, 1),
+('Delfina', 'Escobar', '45000117', '27-45000117-7', 'Proveedor del Exterior',
+'3644-5000117', 'Calle 27 N 617, Saenz Pena', 1, 1),
+('Franco', 'Escobar', '45000118', '20-45000118-0', 'Cliente del Exterior',
+'3644-5000118', 'Calle 28 N 618, Saenz Pena', 1, 1),
+('Malena', 'Escobar', '45000119', '27-45000119-3', 'IVA Liberado', '3644-5000119',
+'Calle 29 N 619, Saenz Pena', 1, 1),
+('Ignacio', 'Escobar', '45000120', '20-45000120-2', 'Pequeño Contribuyente Eventual',
+'3644-5000120', 'Calle 30 N 620, Saenz Pena', 1, 1)
+;
+INSERT INTO clientes (id_persona, email, saldo_cuenta_corriente)
+SELECT id_persona, CONCAT('cliente', LPAD(CAST(dni AS UNSIGNED) - 45000000,
+3, '0'), '@cantinapadel.test'), 0.00
+FROM personas
+WHERE CAST(dni AS UNSIGNED) BETWEEN 45000001 AND 45000120;
+-- 15 proveedores de ejemplo con contactos y empresas ficticios.
+INSERT INTO personas
+(nombre, apellido, dni, condicion_iva, telefono, direccion, activo, es_proveedor)
+SELECT
+'Contacto',
+CONCAT('Proveedor', LPAD(n, 3, '0')),
+CAST(46000000 + n AS CHAR),
+'Responsable Inscripto',
+CONCAT('3644-510', LPAD(n, 4, '0')),
+
+===== PAGE 40 =====
+CONCAT('Zona comercial, Saenz Pena, Chaco'),
+1,
+1
+FROM tmp_numeros
+WHERE n <= 15;
+INSERT INTO proveedores (id_persona, nombre_empresa)
+SELECT p.id_persona,
+CASE CAST(p.dni AS UNSIGNED) - 46000000
+WHEN 1 THEN 'Distribuidora Chaqueña Norte'
+WHEN 2 THEN 'Mayorista Centro Chaqueño'
+WHEN 3 THEN 'Bebidas del Nordeste'
+WHEN 4 THEN 'Alimentos del Chaco'
+WHEN 5 THEN 'Distribuidora Sáenz Peña'
+WHEN 6 THEN 'Lácteos del Litoral'
+WHEN 7 THEN 'Congelados del Nordeste'
+WHEN 8 THEN 'Golosinas y Snacks Chaqueños'
+WHEN 9 THEN 'Descartables Centro'
+WHEN 10 THEN 'Higiene Comercial Norte'
+WHEN 11 THEN 'Padel Chaco Equipamientos'
+WHEN 12 THEN 'Deportes del Nordeste'
+WHEN 13 THEN 'Almacén Mayorista Chaqueño'
+
+===== PAGE 41 =====
+WHEN 14 THEN 'Distribuidora Ruta 16'
+WHEN 15 THEN 'Bebidas y Alimentos Sáenz Peña'
+END
+FROM personas p
+WHERE CAST(p.dni AS UNSIGNED) BETWEEN 46000001 AND 46000015;
+-- Completa horarios de miércoles a domingo; lunes y martes ya están cargados.
+INSERT INTO horarios_cancha (id_cancha, dia_semana, hora_inicio, hora_fin, activo)
+SELECT c.id_cancha, d.dia_semana, h.hora_inicio, h.hora_fin, 1
+FROM canchas c
+CROSS JOIN (
+SELECT 'Miercoles' AS dia_semana UNION ALL
+SELECT 'Jueves' UNION ALL SELECT 'Viernes' UNION ALL
+SELECT 'Sabado' UNION ALL SELECT 'Domingo'
+) d
+CROSS JOIN (
+SELECT '16:00:00' AS hora_inicio, '17:00:00' AS hora_fin UNION ALL
+SELECT '17:00:00', '18:00:00' UNION ALL
+SELECT '18:00:00', '19:00:00' UNION ALL
+SELECT '19:00:00', '20:00:00' UNION ALL
+SELECT '20:00:00', '21:00:00' UNION ALL
+SELECT '21:00:00', '22:00:00'
+) h
+
+===== PAGE 42 =====
+WHERE c.nombre = 'Cancha 1';
+-- 120 reservas, una por fecha, repartidas entre los clientes de prueba.
+-- El rango incluye fechas recientes y futuras para que el sistema tenga historial y
+agenda.
+INSERT INTO turnos_reservados
+(id_cliente, id_empleado, modalidad, fecha_inicio, fecha_fin, estado)
+SELECT
+cl.id_cliente,
+1 + MOD(n.n, 3),
+'Por dia',
+DATE_ADD(CURDATE(), INTERVAL (n.n - 60) DAY),
+NULL,
+IF(MOD(n.n, 17) = 0, 'Cancelado', 'Activo')
+FROM tmp_numeros n
+JOIN clientes cl
+ON cl.email = CONCAT('cliente', LPAD(n.n, 3, '0'), '@cantinapadel.test');
+INSERT INTO instancias_turno
+(id_turno, id_horario, fecha, estado, estado_pago, forma_pago)
+SELECT
+tr.id_turno,
+h.id_horario,
+
+===== PAGE 43 =====
+tr.fecha_inicio,
+IF(MOD(n.n, 17) = 0, 'Cancelada', 'Activa'),
+IF(MOD(n.n, 17) = 0, 'Pendiente', IF(MOD(n.n, 4) = 0, 'Pagado', 'Pendiente')),
+CASE
+WHEN MOD(n.n, 17) = 0 OR MOD(n.n, 4) <> 0 THEN NULL
+WHEN MOD(n.n, 3) = 0 THEN 'Efectivo'
+WHEN MOD(n.n, 3) = 1 THEN 'Tarjeta'
+ELSE 'MercadoPago'
+END
+FROM tmp_numeros n
+JOIN clientes cl
+ON cl.email = CONCAT('cliente', LPAD(n.n, 3, '0'), '@cantinapadel.test')
+JOIN turnos_reservados tr
+ON tr.id_cliente = cl.id_cliente
+AND tr.fecha_inicio = DATE_ADD(CURDATE(), INTERVAL (n.n - 60) DAY)
+JOIN horarios_cancha h
+ON h.id_cancha = 1
+AND h.dia_semana = CASE DAYOFWEEK(tr.fecha_inicio)
+WHEN 1 THEN 'Domingo'
+WHEN 2 THEN 'Lunes'
+WHEN 3 THEN 'Martes'
+WHEN 4 THEN 'Miercoles'
+
+===== PAGE 44 =====
+WHEN 5 THEN 'Jueves'
+WHEN 6 THEN 'Viernes'
+WHEN 7 THEN 'Sabado'
+END
+AND h.hora_inicio = CASE MOD(n.n - 1, 6)
+WHEN 0 THEN '16:00:00'
+WHEN 1 THEN '17:00:00'
+WHEN 2 THEN '18:00:00'
+WHEN 3 THEN '19:00:00'
+WHEN 4 THEN '20:00:00'
+ELSE '21:00:00'
+END
+AND TIME_TO_SEC(TIMEDIFF(h.hora_fin, h.hora_inicio)) = 3600;
+-- 30 turnos de caja históricos, todos cerrados para no dejar una caja abierta al iniciar.
+INSERT INTO turnos_caja
+(id_caja, id_empleado, fecha_apertura, monto_apertura, fecha_cierre,
+cierre_efectivo, cierre_tarjeta, cierre_transferencia, efectivo_final,
+efectivo_esperado, diferencia_efectivo, motivo_diferencia, estado)
+SELECT
+c.id_caja,
+c.id_empleado,
+
+===== PAGE 45 =====
+DATE_SUB(NOW(), INTERVAL n.n DAY),
+15000.00 + MOD(n.n * 137, 12000),
+DATE_ADD(DATE_SUB(NOW(), INTERVAL n.n DAY), INTERVAL 8 HOUR),
+45000.00 + MOD(n.n * 811, 30000),
+18000.00 + MOD(n.n * 503, 20000),
+12000.00 + MOD(n.n * 307, 15000),
+30000.00 + MOD(n.n * 811, 30000),
+30000.00 + MOD(n.n * 811, 30000),
+0.00,
+NULL,
+'Cerrada'
+FROM tmp_numeros n
+JOIN cajas c ON c.id_empleado = 1 + MOD(n.n - 1, 3)
+WHERE n.n <= 30;
+DROP TEMPORARY TABLE tmp_numeros;
+DROP TEMPORARY TABLE tmp_digitos_a;
+DROP TEMPORARY TABLE tmp_digitos_b;
+DROP TEMPORARY TABLE tmp_digitos_c;
+-- Datos ficticios para revisar los reportes de Ventas, Compras y Caja.
+-- Ejecutar DESPUÉS del dump que crea y carga cantina_padel.
+
+===== PAGE 46 =====
+-- No borra datos ni modifica la estructura. La carga es transaccional e idempotente:
+-- si ya existe la factura DEMO-REPORTES-COMPRA-001, no vuelve a cargar el lote.
+USE cantina_padel;
+DROP PROCEDURE IF EXISTS cargar_datos_demo_reportes;
+DELIMITER $$
+CREATE PROCEDURE cargar_datos_demo_reportes()
+BEGIN
+DECLARE v_lote_existente INT DEFAULT 0;
+DECLARE v_admin INT;
+DECLARE v_empleado INT;
+DECLARE v_cliente INT;
+DECLARE v_caja_fija INT;
+DECLARE v_turno_caja INT;
+DECLARE v_proveedor_bebidas INT;
+DECLARE v_proveedor_padel INT;
+DECLARE v_producto_hora INT;
+DECLARE v_producto_coca INT;
+DECLARE v_producto_gatorade INT;
+DECLARE v_producto_overgrip INT;
+DECLARE v_compra INT;
+
+===== PAGE 47 =====
+DECLARE v_turno_reservado INT;
+DECLARE v_turno_efectivo INT;
+DECLARE v_horario INT;
+DECLARE v_venta INT;
+DECLARE v_costo DECIMAL(12,2);
+DECLARE v_venta_unitaria DECIMAL(12,2);
+DECLARE v_proveedor_anterior INT;
+DECLARE v_hora_bruta DECIMAL(12,2);
+DECLARE v_coca_bruta DECIMAL(12,2);
+DECLARE v_gatorade_bruto DECIMAL(12,2);
+DECLARE v_overgrip_bruto DECIMAL(12,2);
+DECLARE v_monto_efectivo DECIMAL(12,2);
+DECLARE v_monto_tarjeta DECIMAL(12,2);
+DECLARE EXIT HANDLER FOR SQLEXCEPTION
+BEGIN
+ROLLBACK;
+RESIGNAL;
+END;
+SELECT COUNT(*) INTO v_lote_existente
+FROM compras
+
+===== PAGE 48 =====
+WHERE numero_comprobante = 'DEMO-REPORTES-COMPRA-001';
+IF v_lote_existente = 0 THEN
+START TRANSACTION;
+-- Referencias tomadas por claves de negocio del dump, nunca por IDs supuestos.
+SELECT id_empleado INTO v_admin
+FROM empleados
+WHERE nombre_usuario = 'admin' AND activo = 1
+LIMIT 1;
+SELECT id_empleado INTO v_empleado
+FROM empleados
+WHERE nombre_usuario = 'empleado1' AND activo = 1
+LIMIT 1;
+SELECT id_cliente INTO v_cliente
+FROM clientes
+WHERE email = 'cf@cantinapadel.com'
+LIMIT 1;
+SELECT id_caja INTO v_caja_fija
+
+===== PAGE 49 =====
+FROM cajas
+WHERE id_empleado = v_empleado
+LIMIT 1;
+SELECT id_proveedor INTO v_proveedor_bebidas
+FROM proveedores
+WHERE nombre_empresa = 'Distribuidora Bebidas S.A.'
+LIMIT 1;
+SELECT id_proveedor INTO v_proveedor_padel
+FROM proveedores
+WHERE nombre_empresa = 'Padel Supplies SRL'
+LIMIT 1;
+SELECT p.id_producto, p.precio_venta
+INTO v_producto_hora, v_venta_unitaria
+FROM productos p
+JOIN categorias c ON c.id_categoria = p.id_categoria
+WHERE c.nombre = 'Hora Padel'
+AND p.nombre = 'Hora Padel'
+AND p.activo = 1
+ORDER BY p.id_producto
+
+===== PAGE 50 =====
+LIMIT 1;
+SET v_hora_bruta = ROUND(v_venta_unitaria * 1.21, 2);
+SELECT id_producto, precio_costo, precio_venta, id_proveedor
+INTO v_producto_coca, v_costo, v_venta_unitaria, v_proveedor_anterior
+FROM productos
+WHERE nombre = 'Coca Cola 500ml' AND activo = 1
+ORDER BY id_producto
+LIMIT 1;
+SET v_coca_bruta = ROUND(v_venta_unitaria * 1.21, 2);
+SELECT id_producto, precio_costo, precio_venta, id_proveedor
+INTO v_producto_gatorade, v_costo, v_venta_unitaria, v_proveedor_anterior
+FROM productos
+WHERE nombre = 'Gatorade Manzana 500ml' AND activo = 1
+ORDER BY id_producto
+LIMIT 1;
+SET v_gatorade_bruto = ROUND(v_venta_unitaria * 1.21, 2);
+
+===== PAGE 51 =====
+SELECT id_producto, precio_costo, precio_venta, id_proveedor
+INTO v_producto_overgrip, v_costo, v_venta_unitaria, v_proveedor_anterior
+FROM productos
+WHERE nombre = 'Overgrip Bullpadel x3' AND activo = 1
+ORDER BY id_producto
+LIMIT 1;
+SET v_overgrip_bruto = ROUND(v_venta_unitaria * 1.21, 2);
+IF v_admin IS NULL OR v_empleado IS NULL OR v_cliente IS NULL OR
+v_caja_fija IS NULL
+OR v_proveedor_bebidas IS NULL OR v_proveedor_padel IS NULL OR
+v_producto_hora IS NULL
+OR v_producto_coca IS NULL OR v_producto_gatorade IS NULL OR
+v_producto_overgrip IS NULL THEN
+SIGNAL SQLSTATE '45000'
+SET MESSAGE_TEXT = 'Faltan los datos base del dump demo; no se cargó
+ningún dato de reportes.';
+END IF;
+-- Compras: se toma el costo actual y se guarda el estado previo
+-- requerido por el flujo real de anulación. También se actualiza el stock.
+SELECT precio_costo, precio_venta, id_proveedor
+INTO v_costo, v_venta_unitaria, v_proveedor_anterior
+
+===== PAGE 52 =====
+FROM productos
+WHERE id_producto = v_producto_coca;
+INSERT INTO compras
+(id_proveedor, id_empleado, fecha_compra, numero_comprobante, total,
+anulada)
+VALUES
+(v_proveedor_bebidas, v_admin,
+DATE_SUB(DATE_ADD(CURDATE(), INTERVAL 9 HOUR), INTERVAL 2 DAY),
+'DEMO-REPORTES-COMPRA-001', v_costo * 12, 0);
+SET v_compra = LAST_INSERT_ID();
+INSERT INTO detalles_compra
+(id_compra, id_producto, cantidad, precio_unitario, subtotal,
+costo_anterior, precio_venta_anterior, id_proveedor_anterior)
+VALUES
+(v_compra, v_producto_coca, 12, v_costo, v_costo * 12,
+v_costo, v_venta_unitaria, v_proveedor_anterior);
+UPDATE productos
+SET stock_actual = stock_actual + 12
+
+===== PAGE 53 =====
+WHERE id_producto = v_producto_coca;
+SELECT precio_costo, precio_venta, id_proveedor
+INTO v_costo, v_venta_unitaria, v_proveedor_anterior
+FROM productos
+WHERE id_producto = v_producto_gatorade;
+INSERT INTO compras
+(id_proveedor, id_empleado, fecha_compra, numero_comprobante, total,
+anulada)
+VALUES
+(v_proveedor_bebidas, v_admin,
+DATE_SUB(DATE_ADD(CURDATE(), INTERVAL 10 HOUR), INTERVAL 1
+DAY),
+'DEMO-REPORTES-COMPRA-002', v_costo * 8, 0);
+SET v_compra = LAST_INSERT_ID();
+INSERT INTO detalles_compra
+(id_compra, id_producto, cantidad, precio_unitario, subtotal,
+costo_anterior, precio_venta_anterior, id_proveedor_anterior)
+VALUES
+(v_compra, v_producto_gatorade, 8, v_costo, v_costo * 8,
+
+===== PAGE 54 =====
+v_costo, v_venta_unitaria, v_proveedor_anterior);
+UPDATE productos
+SET stock_actual = stock_actual + 8
+WHERE id_producto = v_producto_gatorade;
+SELECT precio_costo, precio_venta, id_proveedor
+INTO v_costo, v_venta_unitaria, v_proveedor_anterior
+FROM productos
+WHERE id_producto = v_producto_overgrip;
+INSERT INTO compras
+(id_proveedor, id_empleado, fecha_compra, numero_comprobante, total,
+anulada)
+VALUES
+(v_proveedor_padel, v_admin,
+DATE_ADD(CURDATE(), INTERVAL 11 HOUR),
+'DEMO-REPORTES-COMPRA-003', v_costo * 4, 0);
+SET v_compra = LAST_INSERT_ID();
+INSERT INTO detalles_compra
+(id_compra, id_producto, cantidad, precio_unitario, subtotal,
+
+===== PAGE 55 =====
+costo_anterior, precio_venta_anterior, id_proveedor_anterior)
+VALUES
+(v_compra, v_producto_overgrip, 4, v_costo, v_costo * 4,
+v_costo, v_venta_unitaria, v_proveedor_anterior);
+UPDATE productos
+SET stock_actual = stock_actual + 4
+WHERE id_producto = v_producto_overgrip;
+-- Turno de caja cerrado. El arqueo coincide con las ventas y movimientos
+-- cargados abajo, con una diferencia explicada de $300.
+INSERT INTO turnos_caja
+(id_caja, id_empleado, fecha_apertura, monto_apertura, fecha_cierre,
+cierre_efectivo, cierre_tarjeta, cierre_transferencia, efectivo_final,
+efectivo_esperado, diferencia_efectivo, motivo_diferencia, estado)
+VALUES
+(v_caja_fija, v_empleado,
+DATE_ADD(CURDATE(), INTERVAL 8 HOUR), 20000.00,
+DATE_ADD(CURDATE(), INTERVAL 22 HOUR),
+7308.40, 3146.00, v_overgrip_bruto,
+31008.40, 31308.40, -300.00,
+'Diferencia de arqueo incluida en datos demo.',
+
+===== PAGE 56 =====
+'Cerrada');
+SET v_turno_caja = LAST_INSERT_ID();
+INSERT INTO ingresos_caja (id_caja, id_admin, monto, fecha_ingreso)
+VALUES
+(v_turno_caja, v_empleado, 5000.00,
+DATE_ADD(CURDATE(), INTERVAL 9 HOUR));
+INSERT INTO retiros_caja (id_caja, id_empleado, monto, motivo, fecha_retiro)
+VALUES
+(v_turno_caja, v_admin, 1000.00,
+'Retiro de prueba para conciliar el cierre.',
+DATE_ADD(CURDATE(), INTERVAL 18 HOUR));
+-- Una reserva real de prueba con una instancia en un horario disponible hoy.
+SELECT h.id_horario INTO v_horario
+FROM horarios_cancha h
+JOIN canchas c ON c.id_cancha = h.id_cancha
+WHERE c.nombre = 'Cancha 1'
+AND c.activa = 1
+AND h.activo = 1
+
+===== PAGE 57 =====
+AND h.dia_semana = CASE DAYOFWEEK(CURDATE())
+WHEN 1 THEN 'Domingo'
+WHEN 2 THEN 'Lunes'
+WHEN 3 THEN 'Martes'
+WHEN 4 THEN 'Miercoles'
+WHEN 5 THEN 'Jueves'
+WHEN 6 THEN 'Viernes'
+WHEN 7 THEN 'Sabado'
+END
+AND TIME_TO_SEC(TIMEDIFF(h.hora_fin, h.hora_inicio)) = 3600
+AND NOT EXISTS (
+SELECT 1
+FROM instancias_turno i
+WHERE i.id_horario = h.id_horario
+AND i.fecha = CURDATE()
+AND i.estado = 'Activa')
+ORDER BY h.hora_inicio
+LIMIT 1;
+IF v_horario IS NULL THEN
+SIGNAL SQLSTATE '45000'
+
+===== PAGE 58 =====
+SET MESSAGE_TEXT = 'No hay un horario libre hoy en Cancha 1 para la
+reserva demo.';
+END IF;
+INSERT INTO turnos_reservados
+(id_cliente, id_empleado, modalidad, fecha_inicio, fecha_fin, estado)
+VALUES
+(v_cliente, v_empleado, 'Por dia', CURDATE(), NULL, 'Activo');
+SET v_turno_reservado = LAST_INSERT_ID();
+SET v_turno_efectivo = v_turno_reservado;
+INSERT INTO instancias_turno
+(id_turno, id_horario, fecha, estado, estado_pago, forma_pago)
+VALUES
+(v_turno_reservado, v_horario, CURDATE(), 'Activa', 'Pagado', 'Efectivo');
+-- Venta mixta de reserva de cancha y producto de cantina en efectivo.
+-- El reporte de ventas debe dividirla por tipo.
+SET v_monto_efectivo = v_hora_bruta + v_coca_bruta;
+INSERT INTO ventas
+(id_venta_padre, id_caja, id_cliente, id_empleado, fecha_venta,
+
+===== PAGE 59 =====
+subtotal, iva, total, tipo_comprobante, forma_pago, estado, pagado)
+VALUES
+(NULL, v_turno_caja, v_cliente, v_empleado,
+DATE_ADD(CURDATE(), INTERVAL 12 HOUR),
+ROUND(v_monto_efectivo / 1.21, 2),
+v_monto_efectivo - ROUND(v_monto_efectivo / 1.21, 2),
+v_monto_efectivo, 'B', 'Efectivo', 'Activa', 1);
+SET v_venta = LAST_INSERT_ID();
+INSERT INTO detalles_venta
+(id_venta, id_movimiento, id_producto, id_turno, precio_unitario, subtotal,
+pagado)
+VALUES
+(v_venta, NULL, NULL, v_turno_efectivo, v_hora_bruta, v_hora_bruta, 1),
+(v_venta, NULL, v_producto_coca, NULL, v_coca_bruta, v_coca_bruta, 1);
+UPDATE productos
+SET stock_actual = stock_actual - 1
+WHERE id_producto = v_producto_coca;
+-- Venta de dos bebidas por tarjeta (dos detalles, como hace la aplicación).
+
+===== PAGE 60 =====
+SET v_monto_tarjeta = v_gatorade_bruto * 2;
+INSERT INTO ventas
+(id_venta_padre, id_caja, id_cliente, id_empleado, fecha_venta,
+subtotal, iva, total, tipo_comprobante, forma_pago, estado, pagado)
+VALUES
+(NULL, v_turno_caja, v_cliente, v_empleado,
+DATE_ADD(CURDATE(), INTERVAL 14 HOUR),
+ROUND(v_monto_tarjeta / 1.21, 2),
+v_monto_tarjeta - ROUND(v_monto_tarjeta / 1.21, 2),
+v_monto_tarjeta, 'B', 'Tarjeta', 'Activa', 1);
+SET v_venta = LAST_INSERT_ID();
+INSERT INTO detalles_venta
+(id_venta, id_movimiento, id_producto, id_turno, precio_unitario, subtotal,
+pagado)
+VALUES
+(v_venta, NULL, v_producto_gatorade, NULL, v_gatorade_bruto,
+v_gatorade_bruto, 1),
+(v_venta, NULL, v_producto_gatorade, NULL, v_gatorade_bruto,
+v_gatorade_bruto, 1);
+UPDATE productos
+
+===== PAGE 61 =====
+SET stock_actual = stock_actual - 2
+WHERE id_producto = v_producto_gatorade;
+-- Venta de accesorio de pádel por transferencia; permite probar los tres medios de
+pago
+-- sin inventar un segundo turno de cancha que quizá no esté disponible.
+INSERT INTO ventas
+(id_venta_padre, id_caja, id_cliente, id_empleado, fecha_venta,
+subtotal, iva, total, tipo_comprobante, forma_pago, estado, pagado)
+VALUES
+(NULL, v_turno_caja, v_cliente, v_empleado,
+DATE_ADD(CURDATE(), INTERVAL 16 HOUR),
+ROUND(v_overgrip_bruto / 1.21, 2),
+v_overgrip_bruto - ROUND(v_overgrip_bruto / 1.21, 2),
+v_overgrip_bruto, 'B', 'Transferencia', 'Activa', 1);
+SET v_venta = LAST_INSERT_ID();
+INSERT INTO detalles_venta
+(id_venta, id_movimiento, id_producto, id_turno, precio_unitario, subtotal,
+pagado)
+VALUES
+
+===== PAGE 62 =====
+(v_venta, NULL, v_producto_overgrip, NULL, v_overgrip_bruto,
+v_overgrip_bruto, 1);
+UPDATE productos
+SET stock_actual = stock_actual - 1
+WHERE id_producto = v_producto_overgrip;
+COMMIT;
+ELSE
+-- El lote demo ya estaba cargado; no se insertan duplicados.
+DO 0;
+END IF;
+END$$
+DELIMITER ;
+CALL cargar_datos_demo_reportes();
+DROP PROCEDURE IF EXISTS cargar_datos_demo_reportes;

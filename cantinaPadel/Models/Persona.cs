@@ -111,25 +111,25 @@ namespace cantinaPadel.Models
         public static void ValidarNombre(string? nombre)
         {
             if (string.IsNullOrWhiteSpace(nombre))
-                throw new ArgumentException("El campo Nombre es obligatorio y no puede contener solo espacios.");
+                throw new ArgumentException("El nombre es obligatorio y no puede contener solo espacios.");
 
             if (nombre.Length > 100)
-                throw new ArgumentException("El Nombre no puede exceder los 100 caracteres.");
+                throw new ArgumentException("El nombre no puede exceder los 100 caracteres.");
 
             if (nombre.Any(c => !char.IsLetter(c) && !char.IsWhiteSpace(c)))
-                throw new ArgumentException("El Nombre no puede contener números ni caracteres especiales.");
+                throw new ArgumentException("El nombre no puede contener números ni caracteres especiales.");
         }
 
         public static void ValidarApellido(string? apellido)
         {
             if (string.IsNullOrWhiteSpace(apellido))
-                throw new ArgumentException("El campo Apellido es obligatorio y no puede contener solo espacios.");
+                throw new ArgumentException("Apellido es obligatorio y no puede contener solo espacios.");
 
             if (apellido.Length > 100)
-                throw new ArgumentException("El Apellido no puede exceder los 100 caracteres.");
+                throw new ArgumentException("Apellido no puede exceder los 100 caracteres.");
 
             if (apellido.Any(c => !char.IsLetter(c) && !char.IsWhiteSpace(c)))
-                throw new ArgumentException("El Apellido no puede contener números ni caracteres especiales.");
+                throw new ArgumentException("Apellido no puede contener números ni caracteres especiales.");
         }
 
         public static void ValidarDni(string? dni, bool obligatorio = false)
