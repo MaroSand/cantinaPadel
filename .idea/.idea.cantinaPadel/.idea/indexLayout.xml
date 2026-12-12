@@ -2,8 +2,9 @@
 <project version="4">
   <component name="UserContentModel">
     <attachedFolders>
-      <Path>../../../cantinaPadel_sprint6</Path>
       <Path>../../cantinaPadel</Path>
+      <Path>../../cantinaPadelOriginal</Path>
+      <Path>../../../cantinaPadel_sprint6</Path>
     </attachedFolders>
     <explicitIncludes />
     <explicitExcludes />
