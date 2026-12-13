@@ -594,7 +594,7 @@ public class FrmIngresoEfectivo : Form
         Size = new Size(470, 300);
         var agregar = EstiloCaja.BotonPuntoVenta("Registrar ingreso", Color.Green);
         Controls.Add(EstiloCaja.Centrar(
-            EstiloCaja.Etiqueta("Registrá el efectivo que se agrega a la caja para el cambio (una sola vez por caja)."),
+            EstiloCaja.Etiqueta("Registrá el efectivo que se agrega a la caja para el cambio."),
             EstiloCaja.Etiqueta("Monto a ingresar"), _monto,
             agregar));
         // Enter registra el ingreso, igual que presionar "Registrar ingreso"

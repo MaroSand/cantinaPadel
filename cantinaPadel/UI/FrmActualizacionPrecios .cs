@@ -38,6 +38,13 @@ namespace cantinaPadel.UI
         public FrmActualizacionPrecios()
         {
             InitializeComponent();
+            nudPorcentaje.Maximum = 100;
+            var editorPorcentaje = nudPorcentaje.Controls.OfType<TextBox>().FirstOrDefault();
+            if (editorPorcentaje != null)
+                editorPorcentaje.MaxLength = 3;
+            var editorPrecioManual = nudPrecioManual.Controls.OfType<TextBox>().FirstOrDefault();
+            if (editorPrecioManual != null)
+                editorPrecioManual.MaxLength = 6;
             _logicaProducto = new LogicaProducto();
         }
 
@@ -329,6 +336,17 @@ namespace cantinaPadel.UI
                 ActualizarPrecioManualSeleccionados();
 
             PaginadorGrilla.Refrescar(dgvPreview);
+
+            if (!porPorcentaje)
+            {
+                nudPrecioManual.Value = 0;
+                var editorPrecioManual = nudPrecioManual.Controls.OfType<TextBox>().FirstOrDefault();
+                if (editorPrecioManual != null)
+                {
+                    editorPrecioManual.Clear();
+                    editorPrecioManual.Focus();
+                }
+            }
         }
 
         // El usuario hizo click en el botón "Confirmar": valida y confirma la actualización de precios
