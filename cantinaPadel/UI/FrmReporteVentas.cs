@@ -412,8 +412,6 @@ namespace cantinaPadel.UI
             dgvResumen.Columns.Add(new DataGridViewTextBoxColumn { Name = "Neto", DataPropertyName = nameof(SubtotalReporteVentas.Neto), HeaderText = "Neto (sin IVA)", FillWeight = 18, DefaultCellStyle = dinero });
             dgvResumen.Columns.Add(new DataGridViewTextBoxColumn { Name = "Costo", DataPropertyName = nameof(SubtotalReporteVentas.Costo), HeaderText = "Costo", FillWeight = 18, DefaultCellStyle = dinero });
             dgvResumen.Columns.Add(new DataGridViewTextBoxColumn { Name = "Ganancia", DataPropertyName = nameof(SubtotalReporteVentas.Ganancia), HeaderText = "Ganancia", FillWeight = 19, DefaultCellStyle = dinero });
-            dgvResumen.Columns.Add(new DataGridViewTextBoxColumn { Name = "PrecioHoraVigente", DataPropertyName = nameof(SubtotalReporteVentas.PrecioHoraVigente), HeaderText = "Precio/h vigente", FillWeight = 16 });
-            dgvResumen.Columns.Add(new DataGridViewTextBoxColumn { Name = "VentasAlmacen", DataPropertyName = nameof(SubtotalReporteVentas.VentasAlmacen), HeaderText = "Ventas Almacén", FillWeight = 16, DefaultCellStyle = dinero });
 
             // Es un cuadro informativo: no tiene fila "seleccionada", y la última fila (Total) va en negrita
             dgvResumen.DataBindingComplete += (_, _) =>
