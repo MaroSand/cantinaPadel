@@ -109,6 +109,97 @@ namespace cantinaPadel.Tests
         }
 
         [TestMethod]
+        public void BuscarClientes_NoIncluyeConsumidorFinal()
+        {
+            var clienteRepo = new ClienteRepositoryFake();
+            clienteRepo.Cargar(
+                new Cliente
+                {
+                    IdCliente = 1,
+                    Email = "cf@cantinapadel.com",
+                    Persona = new Persona { Nombre = "Consumidor", Apellido = "Final", Dni = "00000000", Activo = true }
+                },
+                new Cliente
+                {
+                    IdCliente = 2,
+                    Email = "martina@example.test",
+                    Persona = new Persona { Nombre = "Martina", Apellido = "Benítez", Dni = "45000029", Activo = true }
+                },
+                new Cliente
+                {
+                    IdCliente = 3,
+                    Email = "juan@example.test",
+                    Persona = new Persona
+                    {
+                        Nombre = "Juan",
+                        Apellido = "Pérez",
+                        Dni = "12345678",
+                        CondicionIva = "Consumidor Final",
+                        Activo = true
+                    }
+                });
+            var logica = CrearLogica(clienteRepo: clienteRepo);
+
+            var resultadosConsumidor = logica.BuscarClientes("Consumidor");
+            var resultadosMartina = logica.BuscarClientes("Martina");
+            var resultadosJuan = logica.BuscarClientes("Juan");
+
+            Assert.IsEmpty(resultadosConsumidor);
+            Assert.AreEqual(1, resultadosMartina.Count);
+            Assert.AreEqual(1, resultadosJuan.Count);
+        }
+
+        [TestMethod]
+        public void RegistrarAlquiler_ConsumidorFinal_LanzaArgumentException()
+        {
+            var fecha = DateTime.Today.AddDays(1);
+            var canchaRepo = new CanchaRepositoryFake();
+            canchaRepo.Cargar(CrearCanchaActiva());
+            var clienteRepo = new ClienteRepositoryFake();
+            clienteRepo.Cargar(new Cliente
+            {
+                IdCliente = 77,
+                Email = "cf@cantinapadel.com",
+                Persona = new Persona { Nombre = "Consumidor", Apellido = "Final", Dni = "00000000", Activo = true }
+            });
+            var turnoRepo = new TurnoDíaRepositoryFake();
+            var logica = CrearLogica(turnoRepo, canchaRepo, clienteRepo);
+
+            Assert.ThrowsExactly<ArgumentException>(() =>
+                logica.RegistrarAlquiler(77, IdEmpleadoValido, IdCanchaValida, fecha,
+                    new TimeSpan(10, 0, 0), new TimeSpan(11, 0, 0), LogicaTurnoDia.ModalidadDia));
+            Assert.IsNull(turnoRepo.TurnoRegistrado);
+        }
+
+        [TestMethod]
+        public void RegistrarAlquiler_ClienteConCondicionIvaConsumidorFinal_NoSeBloquea()
+        {
+            var canchaRepo = new CanchaRepositoryFake();
+            canchaRepo.Cargar(CrearCanchaActiva());
+            var clienteRepo = new ClienteRepositoryFake();
+            clienteRepo.Cargar(new Cliente
+            {
+                IdCliente = 78,
+                Email = "juan@example.test",
+                Persona = new Persona
+                {
+                    Nombre = "Juan",
+                    Apellido = "Pérez",
+                    Dni = "12345678",
+                    CondicionIva = "Consumidor Final",
+                    Activo = true
+                }
+            });
+            var turnoRepo = new TurnoDíaRepositoryFake();
+            var logica = CrearLogica(turnoRepo, canchaRepo, clienteRepo);
+
+            logica.RegistrarAlquiler(78, IdEmpleadoValido, IdCanchaValida, DateTime.Today.AddDays(1),
+                new TimeSpan(10, 0, 0), new TimeSpan(11, 0, 0), LogicaTurnoDia.ModalidadDia);
+
+            Assert.IsNotNull(turnoRepo.TurnoRegistrado);
+        }
+
+        [TestMethod]
         public void RegistrarAlquiler_MismaCanchaYFranjaYaOcupada_LanzaInvalidOperationException()
         {
             var fecha = DateTime.Today.AddDays(1);
@@ -278,6 +369,72 @@ namespace cantinaPadel.Tests
             turnoRepoPasado.CargarInstancia(new InstanciaTurno { IdInstancia = 1, Fecha = DateTime.Today.AddDays(-1), Estado = InstanciaTurno.EstadoActiva });
             Assert.ThrowsExactly<ArgumentException>(() =>
                 CrearLogica(turnoRepoPasado).CancelarTurno(1));
+        }
+
+        [TestMethod]
+        public void CancelarTurnoFijoDesdeFecha_MantieneVisiblesInstanciasActivasAnteriores()
+        {
+            var turno = new TurnoReservado
+            {
+                IdTurno = 10,
+                IdCliente = IdClienteValido,
+                Modalidad = TurnoReservado.ModalidadFijo,
+                Estado = TurnoReservado.EstadoActivo
+            };
+            var fechaAnterior = DateTime.Today.AddDays(1);
+            var fechaCorte = DateTime.Today.AddDays(8);
+            var fechaPosterior = DateTime.Today.AddDays(15);
+            var instancias = new[]
+            {
+                new InstanciaTurno { IdInstancia = 1, Fecha = fechaAnterior, Estado = InstanciaTurno.EstadoActiva, TurnoReservado = turno },
+                new InstanciaTurno { IdInstancia = 2, Fecha = fechaCorte, Estado = InstanciaTurno.EstadoActiva, TurnoReservado = turno },
+                new InstanciaTurno { IdInstancia = 3, Fecha = fechaPosterior, Estado = InstanciaTurno.EstadoActiva, TurnoReservado = turno }
+            };
+            turno.Instancias = instancias;
+
+            var turnoRepo = new TurnoDíaRepositoryFake();
+            foreach (var instancia in instancias)
+                turnoRepo.CargarInstancia(instancia);
+
+            CrearLogica(turnoRepo).CancelarTurno(2, IdEmpleadoValido);
+
+            var visibles = turnoRepo.ObtenerInstanciasPorCliente(IdClienteValido);
+
+            Assert.HasCount(1, visibles);
+            Assert.AreEqual(1, visibles[0].IdInstancia);
+            Assert.AreEqual(InstanciaTurno.EstadoActiva, instancias[0].Estado);
+            Assert.AreEqual(InstanciaTurno.EstadoCancelada, instancias[1].Estado);
+            Assert.AreEqual(InstanciaTurno.EstadoCancelada, instancias[2].Estado);
+            Assert.AreEqual(TurnoReservado.EstadoActivo, turno.Estado);
+            Assert.HasCount(1, turnoRepo.ObtenerInstanciasPorFecha(fechaAnterior));
+        }
+
+        [TestMethod]
+        public void CancelarTurnoFijoDesdePrimeraFecha_MarcaCanceladaLaCabeceraSinInstanciasActivas()
+        {
+            var turno = new TurnoReservado
+            {
+                IdTurno = 11,
+                IdCliente = IdClienteValido,
+                Modalidad = TurnoReservado.ModalidadFijo,
+                Estado = TurnoReservado.EstadoActivo
+            };
+            var instancias = new[]
+            {
+                new InstanciaTurno { IdInstancia = 4, Fecha = DateTime.Today.AddDays(1), Estado = InstanciaTurno.EstadoActiva, TurnoReservado = turno },
+                new InstanciaTurno { IdInstancia = 5, Fecha = DateTime.Today.AddDays(8), Estado = InstanciaTurno.EstadoActiva, TurnoReservado = turno }
+            };
+            turno.Instancias = instancias;
+
+            var turnoRepo = new TurnoDíaRepositoryFake();
+            foreach (var instancia in instancias)
+                turnoRepo.CargarInstancia(instancia);
+
+            CrearLogica(turnoRepo).CancelarTurno(4, IdEmpleadoValido);
+
+            Assert.AreEqual(TurnoReservado.EstadoCancelado, turno.Estado);
+            Assert.IsEmpty(turnoRepo.ObtenerInstanciasPorCliente(IdClienteValido));
+            Assert.HasCount(2, turnoRepo.ObtenerInstanciasPorCliente(IdClienteValido, incluirCancelados: true));
         }
 
         // Horarios que ya pasaron o están en curso (se compara contra la hora actual)
@@ -546,13 +703,15 @@ namespace cantinaPadel.Tests
             => _instancias
                 .Where(i => i.Fecha.Date == fecha.Date)
                 .Where(i => i.Estado == InstanciaTurno.EstadoActiva)
+                .Where(i => i.TurnoReservado == null || i.TurnoReservado.Estado == TurnoReservado.EstadoActivo)
                 .Where(i => !idCancha.HasValue || i.IdCancha == idCancha.Value)
                 .ToList();
 
         public List<InstanciaTurno> ObtenerInstanciasPorCliente(int idCliente, bool incluirCancelados = false)
             => _instancias
                 .Where(i => i.TurnoReservado != null && i.TurnoReservado.IdCliente == idCliente)
-                .Where(i => incluirCancelados || i.Estado == InstanciaTurno.EstadoActiva)
+                .Where(i => incluirCancelados ||
+                    (i.Estado == InstanciaTurno.EstadoActiva && i.TurnoReservado.Estado == TurnoReservado.EstadoActivo))
                 .ToList();
 
         public InstanciaTurno? ObtenerInstanciaPorId(int idInstancia)
@@ -566,7 +725,23 @@ namespace cantinaPadel.Tests
         }
 
         public void CancelarTurnoDesdeInstancia(int idInstancia, DateTime fechaDesde, int idEmpleadoCancelo)
-            => CancelacionDesdeInstancia = (idInstancia, fechaDesde);
+        {
+            CancelacionDesdeInstancia = (idInstancia, fechaDesde);
+            var instancia = _instancias.FirstOrDefault(i => i.IdInstancia == idInstancia);
+            if (instancia?.TurnoReservado == null)
+                return;
+
+            foreach (var futura in instancia.TurnoReservado.Instancias.Where(i =>
+                i.Fecha >= fechaDesde.Date && i.Estado == InstanciaTurno.EstadoActiva))
+            {
+                futura.Estado = InstanciaTurno.EstadoCancelada;
+            }
+
+            instancia.TurnoReservado.Estado = instancia.TurnoReservado.Instancias.Any(i =>
+                i.Estado == InstanciaTurno.EstadoActiva)
+                ? TurnoReservado.EstadoActivo
+                : TurnoReservado.EstadoCancelado;
+        }
     }
 
     internal sealed class CanchaRepositoryFake : ICanchaRepository

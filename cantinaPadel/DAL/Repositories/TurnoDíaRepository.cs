@@ -137,7 +137,6 @@ namespace cantinaPadel.DAL.Repositories
             }
             else
             {
-                instancia.TurnoReservado.Estado = TurnoReservado.EstadoCancelado;
                 foreach (var futura in instancia.TurnoReservado.Instancias.Where(i =>
                     i.Fecha >= fechaDesde.Date &&
                     i.Estado == InstanciaTurno.EstadoActiva))
@@ -146,6 +145,11 @@ namespace cantinaPadel.DAL.Repositories
                     futura.FechaHoraCancelacion = fechaHoraCancelacion;
                     futura.IdEmpleadoCancelo = idEmpleadoCancelo;
                 }
+
+                instancia.TurnoReservado.Estado = instancia.TurnoReservado.Instancias.Any(i =>
+                    i.Estado == InstanciaTurno.EstadoActiva)
+                    ? TurnoReservado.EstadoActivo
+                    : TurnoReservado.EstadoCancelado;
             }
 
             ctx.SaveChanges();
