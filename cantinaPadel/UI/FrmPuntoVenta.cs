@@ -363,6 +363,14 @@ namespace cantinaPadel.UI
             {
                 e.SuppressKeyPress = true;
 
+                if (!TieneTextoBusquedaProducto(txtBuscarProducto.Text))
+                {
+                    _debounceBusqueda.Stop();
+                    _cantidadPrefijoBusqueda = null;
+                    LimpiarCombo();
+                    return;
+                }
+
                 // Si el usuario tipeó y apretó Enter antes de que venza el debounce, el combo todavía muestra los
                 // resultados del texto anterior. Se busca ya mismo con el texto actual para no agregar un producto equivocado
                 bool busquedaPendiente = _debounceBusqueda.Enabled;
@@ -380,6 +388,12 @@ namespace cantinaPadel.UI
                     AgregarProductoAlCarrito(sugerencia.Producto, limpiarBusqueda: true);
                 }
             }
+        }
+
+        internal static bool TieneTextoBusquedaProducto(string texto)
+        {
+            var (_, textoBusqueda) = SepararCantidad(texto);
+            return !string.IsNullOrWhiteSpace(textoBusqueda);
         }
 
         // Enter desde el campo de cantidad: si ya hay un resultado de búsqueda, lo agrega directo. Si no, manda el foco a la barra de búsqueda para

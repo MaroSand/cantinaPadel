@@ -71,7 +71,7 @@ namespace cantinaPadel.BLL
         public List<Cliente> ObtenerClientesActivos()
         {
             return _clienteRepo.ObtenerTodos()
-                .Where(c => c.Persona.Activo)
+                .Where(c => c.Persona.Activo && !Cliente.EsConsumidorFinal(c))
                 .OrderBy(c => c.Persona.Apellido)
                 .ThenBy(c => c.Persona.Nombre)
                 .ToList();
@@ -83,6 +83,7 @@ namespace cantinaPadel.BLL
                 return new List<ClienteBusquedaTurno>();
 
             return _clienteRepo.Buscar(texto)
+                .Where(c => !Cliente.EsConsumidorFinal(c))
                 .Select(c => new ClienteBusquedaTurno
                 {
                     IdCliente = c.IdCliente,
@@ -191,6 +192,9 @@ namespace cantinaPadel.BLL
         {
             if (idCliente <= 0)
                 throw new ArgumentException("Debe seleccionar un cliente.");
+
+            if (Cliente.EsConsumidorFinal(_clienteRepo.ObtenerPorId(idCliente)))
+                throw new ArgumentException("No se pueden registrar turnos para el cliente Consumidor Final.");
 
             if (idEmpleado <= 0)
                 throw new ArgumentException("No hay un empleado logueado para registrar el turno.");

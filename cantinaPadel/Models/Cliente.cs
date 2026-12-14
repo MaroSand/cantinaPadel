@@ -7,6 +7,9 @@ namespace cantinaPadel.Models
     [Table("Clientes")]
     public class Cliente
     {
+        public const string DniConsumidorFinal = "00000000";
+        public const string EmailConsumidorFinal = "cf@cantinapadel.com";
+
         [Key]
         [Column("id_cliente")]
         public int IdCliente { get; set; }
@@ -27,6 +30,15 @@ namespace cantinaPadel.Models
 
         [ForeignKey("IdPersona")]
         public Persona Persona { get; set; }
+
+        public static bool EsConsumidorFinal(Cliente? cliente)
+        {
+            if (cliente == null)
+                return false;
+
+            return string.Equals(cliente.Persona?.Dni?.Trim(), DniConsumidorFinal, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(cliente.Email?.Trim(), EmailConsumidorFinal, StringComparison.OrdinalIgnoreCase);
+        }
 
         // Valida la estructura/formato del propio Cliente (y delega en Persona lo que es de Persona).
         public void Validar()
