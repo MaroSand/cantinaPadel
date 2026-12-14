@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace cantinaPadel.Models
 {
     // La ocurrencia concreta de un turno en una fecha puntual, contra una
-    // banda horaria (HorarioCancha) específica. En "Por dia" hay una sola
+    // franja horaria global y la cancha reservada. En "Por dia" hay una sola
     // por TurnoReservado; en "Fijo" hay varias (una por semana).
     [Table("instancias_turno")]
     public class InstanciaTurno
@@ -22,6 +22,9 @@ namespace cantinaPadel.Models
 
         [Column("id_turno")]
         public int IdTurno { get; set; }
+
+        [Column("id_cancha")]
+        public int IdCancha { get; set; }
 
         [Column("id_horario")]
         public int IdHorario { get; set; }
@@ -50,6 +53,9 @@ namespace cantinaPadel.Models
 
         [ForeignKey("IdTurno")]
         public TurnoReservado TurnoReservado { get; set; } = null!;
+
+        [ForeignKey("IdCancha")]
+        public Cancha Cancha { get; set; } = null!;
 
         [ForeignKey("IdHorario")]
         public HorarioCancha HorarioCancha { get; set; } = null!;

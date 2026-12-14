@@ -9,6 +9,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="UI\FrmHorarios.cs" />
+    <Compile Remove="UI\FrmHorarios.Designer.cs" />
+    <Compile Remove="BLL\LogicaHorarioCancha.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Update="Properties\Resources.Designer.cs">
       <DesignTime>True</DesignTime>
       <AutoGen>True</AutoGen>

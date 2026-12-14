@@ -33,7 +33,6 @@
             label3 = new Label();
             panelAcciones = new Panel();
             btnBajaAlta = new Button();
-            btnHorarios = new Button();
             btnNuevo = new Button();
             dgvCanchas = new DataGridView();
             panelFiltros.SuspendLayout();
@@ -160,7 +159,6 @@
             // 
             panelAcciones.BackColor = SystemColors.Info;
             panelAcciones.Controls.Add(btnBajaAlta);
-            panelAcciones.Controls.Add(btnHorarios);
             panelAcciones.Controls.Add(btnNuevo);
             panelAcciones.Dock = DockStyle.Bottom;
             panelAcciones.Location = new Point(0, 423);
@@ -175,7 +173,7 @@
             btnBajaAlta.BackColor = Color.White;
             btnBajaAlta.FlatStyle = FlatStyle.Flat;
             btnBajaAlta.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            btnBajaAlta.Location = new Point(454, 10);
+            btnBajaAlta.Location = new Point(400, 10);
             btnBajaAlta.Margin = new Padding(2);
             btnBajaAlta.Name = "btnBajaAlta";
             btnBajaAlta.Size = new Size(161, 39);
@@ -184,28 +182,13 @@
             btnBajaAlta.UseVisualStyleBackColor = false;
             btnBajaAlta.Click += btnBajaAlta_Click;
             // 
-            // btnHorarios
-            // 
-            btnHorarios.Anchor = AnchorStyles.Top | AnchorStyles.Bottom;
-            btnHorarios.BackColor = Color.White;
-            btnHorarios.FlatStyle = FlatStyle.Flat;
-            btnHorarios.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            btnHorarios.Location = new Point(261, 10);
-            btnHorarios.Margin = new Padding(2);
-            btnHorarios.Name = "btnHorarios";
-            btnHorarios.Size = new Size(161, 39);
-            btnHorarios.TabIndex = 1;
-            btnHorarios.Text = "Horarios";
-            btnHorarios.UseVisualStyleBackColor = false;
-            btnHorarios.Click += btnHorarios_Click;
-            // 
             // btnNuevo
             // 
             btnNuevo.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             btnNuevo.BackColor = Color.White;
             btnNuevo.FlatStyle = FlatStyle.Flat;
             btnNuevo.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            btnNuevo.Location = new Point(71, 10);
+            btnNuevo.Location = new Point(130, 10);
             btnNuevo.Margin = new Padding(2);
             btnNuevo.Name = "btnNuevo";
             btnNuevo.Size = new Size(161, 39);
@@ -262,7 +245,6 @@
         private System.Windows.Forms.Panel panelAcciones;
         private Button btnBajaAlta;
         private Button btnGuardar;
-        private Button btnHorarios;
         private Button btnNuevo;
         private System.Windows.Forms.DataGridView dgvCanchas;
         private Label label4;

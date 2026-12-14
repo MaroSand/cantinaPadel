@@ -69,6 +69,11 @@ namespace cantinaPadel.UI
         {
             panelCuerpo.AutoScroll = true;
 
+            txtNombreEmpresa.KeyPress += txtNombreApellido_KeyPress;
+            txtNombre.KeyPress += txtNombreApellido_KeyPress;
+            txtApellido.KeyPress += txtNombreApellido_KeyPress;
+            txtDni.KeyPress += txtDni_KeyPress;
+
             ConvencionCrudPersonas.ConfigurarCampo(lblNombreEmpresa, txtNombreEmpresa, panelCuerpo, 64, 20);
             ConvencionCrudPersonas.ConfigurarCampo(lblCuit, txtCuit, panelCuerpo, 486, 20);
             ConvencionCrudPersonas.ConfigurarCampo(lblApellido, txtApellido, panelCuerpo, 64, 72);
@@ -169,6 +174,9 @@ namespace cantinaPadel.UI
 
         private void btnGuardar_Click(object sender, EventArgs e)
         {
+            if (!ValidarCamposTexto())
+                return;
+
             // Arma los objetos con los datos del formulario
             var persona = new Persona
             {
@@ -238,6 +246,47 @@ namespace cantinaPadel.UI
         {
             this.DialogResult = DialogResult.Cancel;
             this.Close();
+        }
+
+        private bool ValidarCamposTexto()
+        {
+            if (txtDni.Text.Any(caracter => !char.IsDigit(caracter)))
+            {
+                MessageBox.Show("El DNI solo puede contener números.", "Validación",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtDni.Focus();
+                return false;
+            }
+
+            return ValidarSoloLetras(txtNombreEmpresa, "El nombre de empresa")
+                && ValidarSoloLetras(txtNombre, "El nombre")
+                && ValidarSoloLetras(txtApellido, "El apellido");
+        }
+
+        private static bool ValidarSoloLetras(TextBox campo, string nombreCampo)
+        {
+            if (campo.Text.All(caracter => char.IsLetter(caracter) || char.IsWhiteSpace(caracter)))
+                return true;
+
+            MessageBox.Show($"{nombreCampo} solo puede contener letras y espacios.", "Validación",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            campo.Focus();
+            return false;
+        }
+
+        private void txtNombreApellido_KeyPress(object sender, KeyPressEventArgs e)
+        {
+            if (char.IsControl(e.KeyChar))
+                return;
+
+            if (!char.IsLetter(e.KeyChar) && !char.IsWhiteSpace(e.KeyChar))
+                e.Handled = true;
+        }
+
+        private void txtDni_KeyPress(object sender, KeyPressEventArgs e)
+        {
+            if (!char.IsDigit(e.KeyChar) && !char.IsControl(e.KeyChar))
+                e.Handled = true;
         }
 
         // El teléfono solo admite números (el largo máximo lo limita MaxLength = 10 y el formato final lo valida Persona.ValidarTelefono,

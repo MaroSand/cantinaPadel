@@ -103,7 +103,7 @@ namespace cantinaPadel.BLL
                 throw new ArgumentException("La cancha seleccionada no existe o está inactiva.");
 
             string diaSemana = ObtenerDiaSemana(fecha);
-            var bandas = ObtenerBandasHorarias(idCancha, fecha);
+            var bandas = ObtenerBandasHorarias(fecha);
             var reservas = _turnoRepo.ObtenerInstanciasPorFecha(fecha.Date, idCancha);
 
             var ahora = _ahora();
@@ -122,6 +122,7 @@ namespace cantinaPadel.BLL
                     HoraFin = x.Inicio + DuracionTurno,
                     // Libre solo si ninguna reserva existente se solapa con todo el rango [inicio, inicio+duracion)
                     Disponible = !reservas.Any(r =>
+                        r.IdCancha == idCancha &&
                         r.HorarioCancha.HoraInicio < x.Inicio + DuracionTurno &&
                         x.Inicio < r.HorarioCancha.HoraFin)
                 })
@@ -204,9 +205,9 @@ namespace cantinaPadel.BLL
             if (cancha == null || !cancha.Activa)
                 throw new ArgumentException("La cancha seleccionada no existe o está inactiva.");
 
-            // Si la franja cae en la madrugada de una banda que cruza medianoche, queda expresada igual que la devuelve
-            // ObtenerHorarios (ej: 01:00 -> 25:00), así validación, solapamientos y persistencia usan la misma representación
-            (horaInicio, horaFin) = ValidarFranja(idCancha, fechaInicio, horaInicio, horaFin);
+            // Las franjas posteriores a medianoche se guardan con horas mayores que 24 (01:00 -> 25:00),
+            // así validación, solapamientos y persistencia usan la misma representación.
+            (horaInicio, horaFin) = ValidarFranja(fechaInicio, horaInicio, horaFin);
 
             // El primer turno no puede ser un horario que ya pasó o está en curso (ej: a las 16:30 no se reserva el de las 16:00).
             // Los turnos fijos siguientes caen en fechas futuras, así que alcanza con validar el primero
@@ -244,32 +245,26 @@ namespace cantinaPadel.BLL
 
 
             string diaSemana = ObtenerDiaSemana(fechaInicio);
-            var horario = _turnoRepo.ObtenerHorarioPorFranja(idCancha, diaSemana, horaInicio, horaFin)
-                ?? new HorarioCancha
-                {
-                    IdCancha = idCancha,
-                    DiaSemana = diaSemana,
-                    HoraInicio = horaInicio,
-                    HoraFin = horaFin,
-                    Activo = false
-                };
+            var horario = _horarioCanchaRepo.ObtenerPorFranja(diaSemana, horaInicio, horaFin)
+                ?? throw new InvalidOperationException("La franja seleccionada no está cargada en la agenda fija.");
 
-            var horarios = new List<HorarioCancha>();
             var instancias = new List<InstanciaTurno>();
 
             foreach (var fecha in fechasDisponibles)
             {
-                horarios.Add(horario);
                 instancias.Add(new InstanciaTurno
                 {
+                    IdCancha = idCancha,
+                    IdHorario = horario.IdHorario,
                     Fecha = fecha.Date,
                     Estado = InstanciaTurno.EstadoActiva,
                     EstadoPago = InstanciaTurno.EstadoPagoPendiente,
-                    FormaPago = null
+                    FormaPago = null,
+                    HorarioCancha = horario
                 });
             }
 
-            _turnoRepo.RegistrarAlquiler(turno, horarios, instancias);
+            _turnoRepo.RegistrarAlquiler(turno, instancias);
             return new ResultadoRegistroTurno(true, fechasDisponibles, fechasOcupadas, fechasDisponibles);
         }
 
@@ -298,7 +293,7 @@ namespace cantinaPadel.BLL
         }
 
         // Un horario "ya inició" cuando su hora de comienzo es igual o anterior a la hora actual.
-        // horaInicio puede superar las 24hs (banda que cruza medianoche, ej: 25:00 = 01:00 del día siguiente), por eso se suma a la fecha
+        // horaInicio puede superar las 24hs (ej: 25:00 = 01:00 del día siguiente), por eso se suma a la fecha.
         private static bool YaIniciado(DateTime fecha, TimeSpan horaInicio, DateTime ahora) =>
             fecha.Date + horaInicio <= ahora;
 
@@ -322,10 +317,9 @@ namespace cantinaPadel.BLL
                 throw new ArgumentException("No se pueden registrar turnos en fechas pasadas.");
         }
 
-        // Valida la franja contra las bandas configuradas y la devuelve normalizada
-        // Una banda que cruza medianoche (ej: Domingo 08:00-03:00) se maneja como 08:00-27:00, por lo que un turno de madrugada
-        // pedido con hora de reloj (01:00-02:00) se corre +24hs (25:00-26:00) para que coincida con lo que ofrece ObtenerHorarios
-        private (TimeSpan Inicio, TimeSpan Fin) ValidarFranja(int idCancha, DateTime fecha, TimeSpan horaInicio, TimeSpan horaFin)
+        // Valida la franja contra la agenda fija y normaliza las horas de madrugada (01:00-02:00 a 25:00-26:00)
+        // para que coincidan con los valores de ObtenerHorarios.
+        private (TimeSpan Inicio, TimeSpan Fin) ValidarFranja(DateTime fecha, TimeSpan horaInicio, TimeSpan horaFin)
         {
             if (horaFin <= horaInicio)
                 throw new ArgumentException("La hora de fin debe ser posterior a la hora de inicio.");
@@ -335,7 +329,7 @@ namespace cantinaPadel.BLL
 
             ValidarDuracionTurno(horaFin - horaInicio);
 
-            var bandas = ObtenerBandasHorarias(idCancha, fecha);
+            var bandas = ObtenerBandasHorarias(fecha);
 
             if (bandas.Any(b => horaInicio >= b.Inicio && horaFin <= b.Fin))
                 return (horaInicio, horaFin);
@@ -344,7 +338,7 @@ namespace cantinaPadel.BLL
             if (horaInicio < dia && bandas.Any(b => horaInicio + dia >= b.Inicio && horaFin + dia <= b.Fin))
                 return (horaInicio + dia, horaFin + dia);
 
-            throw new ArgumentException("La banda horaria está fuera del horario configurado para esa cancha ese día.");
+            throw new ArgumentException("La franja está fuera del horario fijo de ese día.");
         }
 
         // Solo se permite alquilar turnos de 1 hora exacta
@@ -354,22 +348,12 @@ namespace cantinaPadel.BLL
                 throw new ArgumentException($"Solo se permiten turnos de {DuracionTurno.TotalHours} hora(s).");
         }
 
-        // Trae las bandas horarias activas configuradas para esa cancha en FrmHorarios, para el día
-        // de la semana que le corresponde a "fecha" (ej: si fecha es un lunes, trae lo cargado para "Lunes")
-        // Puede haber más de una banda por día (ej: turno mañana y turno tarde separados por un cierre al mediodía)
-
-        // Los horarios que cruzan la medianoche (ej: Lunes 20:00 a 02:00) siguen perteneciendo al día en el
-        // que arrancan (HorarioCancha.CruzaMedianoche), así que acá se usa HoraFinNormalizada (+24hs)
-        // como fin de esa banda. Así, GenerarInicios/ObtenerHorarios generan también los turnos de después de
-        // medianoche (ej: 00:00-01:00) para ese mismo día, en vez de perderlos. El turno sigue quedando
-        // asociado a la fecha en la que arrancó la banda: TimeSpan admite valores mayores a 24hs sin problema,
-        // y al formatearlos (hh:mm) muestran igual la hora de reloj real
-        private List<(TimeSpan Inicio, TimeSpan Fin)> ObtenerBandasHorarias(int idCancha, DateTime fecha)
+        // Las franjas son globales: todas las canchas comparten la agenda fija del día.
+        private List<(TimeSpan Inicio, TimeSpan Fin)> ObtenerBandasHorarias(DateTime fecha)
         {
             string diaSemana = ObtenerDiaSemana(fecha);
 
-            return _horarioCanchaRepo.ObtenerPorCancha(idCancha, activo: true)
-                .Where(h => string.Equals(h.DiaSemana, diaSemana, StringComparison.OrdinalIgnoreCase))
+            return _horarioCanchaRepo.ObtenerPorDia(diaSemana, activo: true)
                 .OrderBy(h => h.HoraInicio)
                 .Select(h => (h.HoraInicio, h.HoraFinNormalizada))
                 .ToList();

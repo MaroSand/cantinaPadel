@@ -30,23 +30,24 @@ namespace cantinaPadel.Tests
         private static Func<DateTime> HoyA(int hora, int minuto = 0, int segundo = 0) =>
             () => DateTime.Today.Add(new TimeSpan(hora, minuto, segundo));
 
-        // Por defecto, en los tests la cancha está "abierta" los 7 días de 08:00 a 23:00 — replica el
-        // comportamiento fijo que tenía el sistema antes de que los horarios pasaran a configurarse
-        // por cancha (ver FrmHorarios). Los tests que necesiten un horario particular pueden pasar
-        // su propio HorarioCanchaRepositoryFake
+        // Todas las canchas comparten las 19 franjas horarias fijas de cada día, de 08:00 a 03:00.
         private static HorarioCanchaRepositoryFake CrearHorarioCanchaRepoAbierto()
         {
             var repo = new HorarioCanchaRepositoryFake();
+            int idHorario = 1;
             foreach (var dia in HorarioCancha.DiasValidos)
             {
-                repo.Cargar(new HorarioCancha
+                for (int hora = 8; hora < 27; hora++)
                 {
-                    IdCancha = IdCanchaValida,
-                    DiaSemana = dia,
-                    HoraInicio = new TimeSpan(8, 0, 0),
-                    HoraFin = new TimeSpan(23, 0, 0),
-                    Activo = true
-                });
+                    repo.Cargar(new HorarioCancha
+                    {
+                        IdHorario = idHorario++,
+                        DiaSemana = dia,
+                        HoraInicio = TimeSpan.FromHours(hora),
+                        HoraFin = TimeSpan.FromHours(hora + 1),
+                        Activo = true
+                    });
+                }
             }
             return repo;
         }
@@ -56,9 +57,7 @@ namespace cantinaPadel.Tests
             return new Cancha { IdCancha = idCancha, Nombre = "Cancha 1", Activa = true };
         }
 
-        // Próxima fecha (a partir de mañana) que caiga en el día de la semana pedido
-        // Usarlo cuando el test necesita un día de la semana determinado (ej: para que coincida con un HorarioCancha cargado específicamente
-        // para "Lunes")
+        // Próxima fecha (a partir de mañana) que caiga en el día de la semana pedido.
         private static DateTime ProximoDia(DayOfWeek dia)
         {
             var fecha = DateTime.Today.AddDays(1);
@@ -68,6 +67,22 @@ namespace cantinaPadel.Tests
         }
 
         // RegistrarAlquiler
+
+        [TestMethod]
+        public void ObtenerHorarios_DebeOfrecerTurnosHastaLasTresDeLaMadrugada()
+        {
+            var canchaRepo = new CanchaRepositoryFake();
+            canchaRepo.Cargar(CrearCanchaActiva());
+            var logica = CrearLogica(canchaRepo: canchaRepo, ahora: HoyA(8));
+            var fecha = DateTime.Today.AddDays(1);
+
+            var horarios = logica.ObtenerHorarios(IdCanchaValida, fecha);
+
+            Assert.HasCount(19, horarios);
+            Assert.AreEqual(TimeSpan.FromHours(8), horarios.First().HoraInicio);
+            Assert.AreEqual(TimeSpan.FromHours(26), horarios.Last().HoraInicio);
+            Assert.AreEqual(TimeSpan.FromHours(27), horarios.Last().HoraFin);
+        }
 
         [TestMethod]
         public void RegistrarAlquiler_ValidacionesDeEntrada_LanzaArgumentException()
@@ -94,13 +109,23 @@ namespace cantinaPadel.Tests
         }
 
         [TestMethod]
-        public void RegistrarAlquiler_FechaYaOcupada_LanzaInvalidOperationException()
+        public void RegistrarAlquiler_MismaCanchaYFranjaYaOcupada_LanzaInvalidOperationException()
         {
             var fecha = DateTime.Today.AddDays(1);
             var canchaRepo = new CanchaRepositoryFake();
             canchaRepo.Cargar(CrearCanchaActiva());
             var turnoRepo = new TurnoDíaRepositoryFake();
-            turnoRepo.MarcarOcupada(fecha);
+            turnoRepo.CargarInstancia(new InstanciaTurno
+            {
+                IdCancha = IdCanchaValida,
+                Fecha = fecha,
+                Estado = InstanciaTurno.EstadoActiva,
+                HorarioCancha = new HorarioCancha
+                {
+                    HoraInicio = TimeSpan.FromHours(10),
+                    HoraFin = TimeSpan.FromHours(11)
+                }
+            });
             var logica = CrearLogica(turnoRepo, canchaRepo);
 
             Assert.ThrowsExactly<InvalidOperationException>(() =>
@@ -120,9 +145,41 @@ namespace cantinaPadel.Tests
             logica.RegistrarAlquiler(IdClienteValido, IdEmpleadoValido, IdCanchaValida, fecha,
                 new TimeSpan(10, 0, 0), new TimeSpan(11, 0, 0), LogicaTurnoDia.ModalidadDia);
 
-            Assert.HasCount(1, turnoRepo.HorariosRegistrados!);
-            Assert.AreEqual(new TimeSpan(10, 0, 0), turnoRepo.HorariosRegistrados![0].HoraInicio);
-            Assert.AreEqual(new TimeSpan(11, 0, 0), turnoRepo.HorariosRegistrados[0].HoraFin);
+            Assert.HasCount(1, turnoRepo.InstanciasRegistradas!);
+            Assert.AreEqual(IdCanchaValida, turnoRepo.InstanciasRegistradas![0].IdCancha);
+            Assert.AreEqual(new TimeSpan(10, 0, 0), turnoRepo.InstanciasRegistradas[0].HorarioCancha.HoraInicio);
+            Assert.AreEqual(new TimeSpan(11, 0, 0), turnoRepo.InstanciasRegistradas[0].HorarioCancha.HoraFin);
+        }
+
+        [TestMethod]
+        public void RegistrarAlquiler_MismaFranja_SeOcupaSoloEnLaCanchaReservada()
+        {
+            var fecha = ProximoDia(DayOfWeek.Monday);
+            var canchaRepo = new CanchaRepositoryFake();
+            canchaRepo.Cargar(CrearCanchaActiva(1), CrearCanchaActiva(2));
+            var turnoRepo = new TurnoDíaRepositoryFake();
+            turnoRepo.CargarInstancia(new InstanciaTurno
+            {
+                IdCancha = 1,
+                Fecha = fecha,
+                Estado = InstanciaTurno.EstadoActiva,
+                HorarioCancha = new HorarioCancha
+                {
+                    HoraInicio = TimeSpan.FromHours(10),
+                    HoraFin = TimeSpan.FromHours(11)
+                }
+            });
+            var logica = CrearLogica(turnoRepo, canchaRepo);
+
+            Assert.ThrowsExactly<InvalidOperationException>(() =>
+                logica.RegistrarAlquiler(IdClienteValido, IdEmpleadoValido, 1, fecha,
+                    TimeSpan.FromHours(10), TimeSpan.FromHours(11), LogicaTurnoDia.ModalidadDia));
+
+            logica.RegistrarAlquiler(IdClienteValido, IdEmpleadoValido, 2, fecha,
+                TimeSpan.FromHours(10), TimeSpan.FromHours(11), LogicaTurnoDia.ModalidadDia);
+
+            Assert.HasCount(1, turnoRepo.InstanciasRegistradas!);
+            Assert.AreEqual(2, turnoRepo.InstanciasRegistradas![0].IdCancha);
         }
 
         [TestMethod]
@@ -175,31 +232,20 @@ namespace cantinaPadel.Tests
             logica.RegistrarAlquiler(IdClienteValido, IdEmpleadoValido, IdCanchaValida, fecha,
                 new TimeSpan(10, 0, 0), new TimeSpan(11, 0, 0), LogicaTurnoDia.ModalidadMensual);
 
-            var horarios = turnoRepo.HorariosRegistrados!;
-            Assert.IsGreaterThan(1, horarios.Count); // hay varias instancias (una por semana)
+            var instancias = turnoRepo.InstanciasRegistradas!;
+            Assert.IsGreaterThan(1, instancias.Count); // hay varias instancias (una por semana)
 
-            Assert.IsTrue(horarios.All(h => ReferenceEquals(h, horarios[0])));
+            Assert.IsTrue(instancias.All(i => i.IdHorario == instancias[0].IdHorario));
         }
 
         [TestMethod]
-        public void RegistrarAlquiler_DentroDeUnaBandaYaConfigurada_NoDuplicaLaFranjaEnObtenerHorarios()
+        public void RegistrarAlquiler_UsaLaFranjaFijaDeMadrugada()
         {
             var domingo = ProximoDia(DayOfWeek.Sunday);
-            var tablaHorarios = new List<HorarioCancha>
-            {
-                new HorarioCancha
-                {
-                    IdCancha = IdCanchaValida,
-                    DiaSemana = "Domingo",
-                    HoraInicio = new TimeSpan(8, 0, 0),
-                    HoraFin = new TimeSpan(3, 0, 0), // cruza medianoche
-                    Activo = true
-                }
-            };
             var canchaRepo = new CanchaRepositoryFake();
             canchaRepo.Cargar(CrearCanchaActiva());
-            var turnoRepo = new TurnoDíaRepositoryFake(tablaHorarios);
-            var horarioCanchaRepo = new HorarioCanchaRepositoryFake(tablaHorarios);
+            var turnoRepo = new TurnoDíaRepositoryFake();
+            var horarioCanchaRepo = CrearHorarioCanchaRepoAbierto();
             var logica = CrearLogica(turnoRepo, canchaRepo, horarioCanchaRepo: horarioCanchaRepo);
 
             logica.RegistrarAlquiler(IdClienteValido, IdEmpleadoValido, IdCanchaValida, domingo,
@@ -208,7 +254,7 @@ namespace cantinaPadel.Tests
             var horarios = logica.ObtenerHorarios(IdCanchaValida, domingo);
 
             Assert.HasCount(1, horarios.Where(h => h.Horario == "01:00 - 02:00"));
-            Assert.IsTrue(horarios.Single(h => h.Horario == "01:00 - 02:00").Disponible == false);
+            Assert.IsFalse(horarios.Single(h => h.Horario == "01:00 - 02:00").Disponible);
         }
 
         // CancelarTurno
@@ -248,7 +294,7 @@ namespace cantinaPadel.Tests
             Assert.ThrowsExactly<ArgumentException>(() =>
                 logica.RegistrarAlquiler(IdClienteValido, IdEmpleadoValido, IdCanchaValida, DateTime.Today,
                     new TimeSpan(16, 0, 0), new TimeSpan(17, 0, 0), LogicaTurnoDia.ModalidadDia));
-            Assert.IsNull(turnoRepo.HorariosRegistrados);
+            Assert.IsNull(turnoRepo.InstanciasRegistradas);
         }
 
         [TestMethod]
@@ -262,7 +308,7 @@ namespace cantinaPadel.Tests
             Assert.ThrowsExactly<ArgumentException>(() =>
                 logica.RegistrarAlquiler(IdClienteValido, IdEmpleadoValido, IdCanchaValida, DateTime.Today,
                     new TimeSpan(10, 0, 0), new TimeSpan(11, 0, 0), LogicaTurnoDia.ModalidadDia));
-            Assert.IsNull(turnoRepo.HorariosRegistrados);
+            Assert.IsNull(turnoRepo.InstanciasRegistradas);
         }
 
         [TestMethod]
@@ -290,8 +336,8 @@ namespace cantinaPadel.Tests
             logica.RegistrarAlquiler(IdClienteValido, IdEmpleadoValido, IdCanchaValida, DateTime.Today,
                 new TimeSpan(17, 0, 0), new TimeSpan(18, 0, 0), LogicaTurnoDia.ModalidadDia);
 
-            Assert.HasCount(1, turnoRepo.HorariosRegistrados!);
-            Assert.AreEqual(new TimeSpan(17, 0, 0), turnoRepo.HorariosRegistrados![0].HoraInicio);
+            Assert.HasCount(1, turnoRepo.InstanciasRegistradas!);
+            Assert.AreEqual(new TimeSpan(17, 0, 0), turnoRepo.InstanciasRegistradas![0].HorarioCancha.HoraInicio);
         }
 
         [TestMethod]
@@ -306,7 +352,7 @@ namespace cantinaPadel.Tests
             logica.RegistrarAlquiler(IdClienteValido, IdEmpleadoValido, IdCanchaValida, DateTime.Today.AddDays(1),
                 new TimeSpan(10, 0, 0), new TimeSpan(11, 0, 0), LogicaTurnoDia.ModalidadDia);
 
-            Assert.HasCount(1, turnoRepo.HorariosRegistrados!);
+            Assert.HasCount(1, turnoRepo.InstanciasRegistradas!);
         }
 
         [TestMethod]
@@ -324,17 +370,17 @@ namespace cantinaPadel.Tests
             Assert.IsFalse(horarios.Any(h => h.Horario == "16:30 - 17:30"));
             Assert.IsTrue(horarios.All(h => h.HoraInicio > new TimeSpan(16, 30, 0)));
             Assert.AreEqual("17:00 - 18:00", horarios.First().Horario);
-            Assert.HasCount(6, horarios);
+            Assert.HasCount(10, horarios);
             Assert.IsTrue(horarios.All(h => h.Disponible));
         }
 
         [TestMethod]
         public void ObtenerHorarios_Hoy_FueraDelHorarioDeLaCancha_DevuelveListaVacia()
         {
-            // La cancha abre de 08:00 a 23:00: a las 23:00 ya no queda ningún turno para hoy
+            // A las 03:00 ya terminaron también las franjas posteriores a medianoche.
             var canchaRepo = new CanchaRepositoryFake();
             canchaRepo.Cargar(CrearCanchaActiva());
-            var logica = CrearLogica(canchaRepo: canchaRepo, ahora: HoyA(23, 0));
+            var logica = CrearLogica(canchaRepo: canchaRepo, ahora: HoyA(27, 0));
 
             Assert.HasCount(0, logica.ObtenerHorarios(IdCanchaValida, DateTime.Today));
         }
@@ -348,7 +394,7 @@ namespace cantinaPadel.Tests
 
             var horarios = logica.ObtenerHorarios(IdCanchaValida, DateTime.Today.AddDays(1));
 
-            Assert.HasCount(15, horarios);
+            Assert.HasCount(19, horarios);
             Assert.AreEqual("08:00 - 09:00", horarios.First().Horario);
         }
 
@@ -367,6 +413,7 @@ namespace cantinaPadel.Tests
             turnoRepo.CargarInstancia(new InstanciaTurno
             {
                 IdInstancia = 1,
+                IdCancha = IdCanchaValida,
                 Fecha = fecha,
                 Estado = InstanciaTurno.EstadoActiva,
                 HorarioCancha = new HorarioCancha { HoraInicio = new TimeSpan(10, 0, 0), HoraFin = new TimeSpan(11, 0, 0) }
@@ -375,83 +422,71 @@ namespace cantinaPadel.Tests
 
             var horarios = logica.ObtenerHorarios(IdCanchaValida, fecha);
 
-            Assert.HasCount(15, horarios);
+            Assert.HasCount(19, horarios);
             var franjaOcupada = horarios.Single(h => h.Horario == "10:00 - 11:00");
             Assert.IsFalse(franjaOcupada.Disponible);
-            Assert.AreEqual(14, horarios.Count(h => h.Disponible));
+            Assert.AreEqual(18, horarios.Count(h => h.Disponible));
         }
 
         [TestMethod]
-        public void ObtenerHorarios_RespetaLasBandasConfiguradasParaLaCanchaEseDia()
+        public void ObtenerHorarios_CanchasDistintasCompartenLaMismaAgendaFija()
+        {
+            var fecha = ProximoDia(DayOfWeek.Monday);
+            var canchaRepo = new CanchaRepositoryFake();
+            canchaRepo.Cargar(CrearCanchaActiva(1), CrearCanchaActiva(2));
+            var turnoRepo = new TurnoDíaRepositoryFake();
+            turnoRepo.CargarInstancia(new InstanciaTurno
+            {
+                IdCancha = 1,
+                Fecha = fecha,
+                Estado = InstanciaTurno.EstadoActiva,
+                HorarioCancha = new HorarioCancha
+                {
+                    HoraInicio = TimeSpan.FromHours(10),
+                    HoraFin = TimeSpan.FromHours(11)
+                }
+            });
+            var logica = CrearLogica(turnoRepo, canchaRepo);
+
+            var horariosCancha1 = logica.ObtenerHorarios(1, fecha);
+            var horariosCancha2 = logica.ObtenerHorarios(2, fecha);
+
+            Assert.HasCount(19, horariosCancha1);
+            Assert.HasCount(19, horariosCancha2);
+            CollectionAssert.AreEqual(
+                horariosCancha1.Select(h => h.HoraInicio).ToList(),
+                horariosCancha2.Select(h => h.HoraInicio).ToList());
+            Assert.IsFalse(horariosCancha1.Single(h => h.HoraInicio == TimeSpan.FromHours(10)).Disponible);
+            Assert.IsTrue(horariosCancha2.Single(h => h.HoraInicio == TimeSpan.FromHours(10)).Disponible);
+        }
+
+        [TestMethod]
+        public void ObtenerHorarios_UltimaFranjaFinalizaALasTres()
         {
             var fecha = ProximoDia(DayOfWeek.Monday);
             var canchaRepo = new CanchaRepositoryFake();
             canchaRepo.Cargar(CrearCanchaActiva());
-            var horarioRepo = new HorarioCanchaRepositoryFake();
-            horarioRepo.Cargar(new HorarioCancha
-            {
-                IdCancha = IdCanchaValida,
-                DiaSemana = "Lunes",
-                HoraInicio = new TimeSpan(9, 0, 0),
-                HoraFin = new TimeSpan(12, 0, 0),
-                Activo = true
-            });
-            var logica = CrearLogica(canchaRepo: canchaRepo, horarioCanchaRepo: horarioRepo);
+            var logica = CrearLogica(canchaRepo: canchaRepo);
 
-            // Banda cargada: 09:00-12:00. Solo se ofrecen los inicios en punto que completan la hora: 09:00 y 10:00.
             var horarios = logica.ObtenerHorarios(IdCanchaValida, fecha);
+            var ultimoHorario = horarios.Last();
 
-            Assert.HasCount(2, horarios);
-            Assert.IsTrue(horarios.All(h => h.HoraInicio >= new TimeSpan(9, 0, 0) && h.HoraFin <= new TimeSpan(12, 0, 0)));
+            Assert.AreEqual(TimeSpan.FromHours(26), ultimoHorario.HoraInicio);
+            Assert.AreEqual(TimeSpan.FromHours(27), ultimoHorario.HoraFin);
+            Assert.AreEqual("02:00 - 03:00", ultimoHorario.Horario);
         }
 
         [TestMethod]
-        public void ObtenerHorarios_BandaQueCruzaMedianoche_GeneraFranjasDespuesDeLas24Hs()
+        public void RegistrarAlquiler_AntesDeLasOcho_LanzaArgumentException()
         {
             var fecha = ProximoDia(DayOfWeek.Monday);
             var canchaRepo = new CanchaRepositoryFake();
             canchaRepo.Cargar(CrearCanchaActiva());
-            var horarioRepo = new HorarioCanchaRepositoryFake();
-            horarioRepo.Cargar(new HorarioCancha
-            {
-                IdCancha = IdCanchaValida,
-                DiaSemana = "Lunes",
-                HoraInicio = new TimeSpan(22, 0, 0),
-                HoraFin = new TimeSpan(3, 0, 0), // HoraFin <= HoraInicio => cruza medianoche
-                Activo = true
-            });
-            var logica = CrearLogica(canchaRepo: canchaRepo, horarioCanchaRepo: horarioRepo);
-
-            var horarios = logica.ObtenerHorarios(IdCanchaValida, fecha);
-
-            Assert.HasCount(5, horarios);
-
-            // Las franjas de después de medianoche siguen mostrando la hora de reloj real (00:00-01:00, no 24:00-25:00)
-            Assert.IsTrue(horarios.Any(h => h.Horario == "00:00 - 01:00"));
-            Assert.IsTrue(horarios.Any(h => h.Horario == "02:00 - 03:00"));
-            Assert.IsTrue(horarios.All(h => h.Disponible));
-        }
-
-        [TestMethod]
-        public void RegistrarAlquiler_FueraDelHorarioConfiguradoParaLaCancha_LanzaArgumentException()
-        {
-            var fecha = ProximoDia(DayOfWeek.Monday);
-            var canchaRepo = new CanchaRepositoryFake();
-            canchaRepo.Cargar(CrearCanchaActiva());
-            var horarioRepo = new HorarioCanchaRepositoryFake();
-            horarioRepo.Cargar(new HorarioCancha
-            {
-                IdCancha = IdCanchaValida,
-                DiaSemana = "Lunes",
-                HoraInicio = new TimeSpan(9, 0, 0),
-                HoraFin = new TimeSpan(12, 0, 0),
-                Activo = true
-            });
-            var logica = CrearLogica(canchaRepo: canchaRepo, horarioCanchaRepo: horarioRepo);
+            var logica = CrearLogica(canchaRepo: canchaRepo);
 
             Assert.ThrowsExactly<ArgumentException>(() =>
                 logica.RegistrarAlquiler(IdClienteValido, IdEmpleadoValido, IdCanchaValida, fecha,
-                    new TimeSpan(20, 0, 0), new TimeSpan(21, 0, 0), LogicaTurnoDia.ModalidadDia));
+                    new TimeSpan(7, 0, 0), new TimeSpan(8, 0, 0), LogicaTurnoDia.ModalidadDia));
         }
 
         // CalcularFechaFin / CalcularCantidadTurnos
@@ -478,64 +513,41 @@ namespace cantinaPadel.Tests
 
     internal sealed class TurnoDíaRepositoryFake : ITurnoDíaRepository
     {
-        private readonly List<HorarioCancha> _horarios;
         private readonly List<InstanciaTurno> _instancias = new();
-        private readonly HashSet<DateTime> _fechasOcupadas = new();
-
-        public TurnoDíaRepositoryFake(List<HorarioCancha>? tablaHorariosCancha = null)
-        {
-            _horarios = tablaHorariosCancha ?? new List<HorarioCancha>();
-        }
 
         public TurnoReservado? TurnoRegistrado { get; private set; }
-        public List<HorarioCancha>? HorariosRegistrados { get; private set; }
         public List<InstanciaTurno>? InstanciasRegistradas { get; private set; }
         public (int IdInstancia, DateTime FechaDesde)? CancelacionDesdeInstancia { get; private set; }
 
         public void CargarInstancia(InstanciaTurno instancia) => _instancias.Add(instancia);
 
-        public void MarcarOcupada(DateTime fecha) => _fechasOcupadas.Add(fecha.Date);
-
-        public HorarioCancha? ObtenerHorarioPorFranja(int idCancha, string diaSemana, TimeSpan horaInicio, TimeSpan horaFin)
-            => _horarios.FirstOrDefault(h =>
-                h.IdCancha == idCancha && h.DiaSemana == diaSemana && h.HoraInicio == horaInicio && h.HoraFin == horaFin);
-
-        public HorarioCancha? ObtenerHorarioPorId(int idHorario)
-            => _horarios.FirstOrDefault(h => h.IdHorario == idHorario);
-
         public bool EstaDisponible(int idCancha, DateTime fecha, TimeSpan horaInicio, TimeSpan horaFin)
-            => !_fechasOcupadas.Contains(fecha.Date);
+            => !_instancias.Any(i =>
+                i.IdCancha == idCancha &&
+                i.Fecha.Date == fecha.Date &&
+                i.Estado == InstanciaTurno.EstadoActiva &&
+                i.HorarioCancha.HoraInicio < horaFin &&
+                horaInicio < i.HorarioCancha.HoraFin);
 
-        public void RegistrarAlquiler(TurnoReservado turno, HorarioCancha horario, InstanciaTurno instancia)
-        {
-            RegistrarAlquiler(turno, new List<HorarioCancha> { horario }, new List<InstanciaTurno> { instancia });
-        }
-
-        public void RegistrarAlquiler(TurnoReservado turno, List<HorarioCancha> horarios, List<InstanciaTurno> instancias)
+        public void RegistrarAlquiler(TurnoReservado turno, List<InstanciaTurno> instancias)
         {
             TurnoRegistrado = turno;
-            HorariosRegistrados = horarios;
             InstanciasRegistradas = instancias;
 
-            foreach (var horario in horarios.Distinct())
+            foreach (var instancia in instancias)
             {
-                if (!_horarios.Contains(horario))
-                    _horarios.Add(horario);
-            }
-
-            // Igual que TurnoDíaRepository: cada instancia queda vinculada a su turno y a su franja,
-            // que es lo que después usa ObtenerHorarios para marcar qué está ocupado
-            for (int i = 0; i < instancias.Count; i++)
-            {
-                instancias[i].TurnoReservado = turno;
-                instancias[i].HorarioCancha = horarios[i];
+                instancia.TurnoReservado = turno;
             }
 
             _instancias.AddRange(instancias);
         }
 
         public List<InstanciaTurno> ObtenerInstanciasPorFecha(DateTime fecha, int? idCancha = null)
-            => _instancias.Where(i => i.Fecha.Date == fecha.Date).ToList();
+            => _instancias
+                .Where(i => i.Fecha.Date == fecha.Date)
+                .Where(i => i.Estado == InstanciaTurno.EstadoActiva)
+                .Where(i => !idCancha.HasValue || i.IdCancha == idCancha.Value)
+                .ToList();
 
         public List<InstanciaTurno> ObtenerInstanciasPorCliente(int idCliente, bool incluirCancelados = false)
             => _instancias
@@ -643,48 +655,14 @@ namespace cantinaPadel.Tests
 
         public void Cargar(params HorarioCancha[] horarios) => _horarios.AddRange(horarios);
 
-        public List<HorarioCancha> ObtenerTodos(bool? activo = true)
-            => _horarios.Where(h => !activo.HasValue || h.Activo == activo.Value).ToList();
+        public List<HorarioCancha> ObtenerPorDia(string diaSemana, bool activo = true)
+            => _horarios
+                .Where(h => h.DiaSemana == diaSemana && h.Activo == activo)
+                .OrderBy(h => h.HoraInicio)
+                .ToList();
 
-        public List<HorarioCancha> ObtenerPorCancha(int idCancha, bool? activo = true)
-            => _horarios.Where(h => h.IdCancha == idCancha && (!activo.HasValue || h.Activo == activo.Value)).ToList();
-
-        public HorarioCancha? ObtenerPorId(int idHorario) => _horarios.FirstOrDefault(h => h.IdHorario == idHorario);
-
-        public bool ExisteSolapamiento(int idCancha, string diaSemana, TimeSpan horaInicio, TimeSpan horaFin, int? idHorarioExcluir = null)
-        {
-            var candidato = new HorarioCancha { IdCancha = idCancha, DiaSemana = diaSemana, HoraInicio = horaInicio, HoraFin = horaFin };
-            return _horarios.Any(h =>
-                (!idHorarioExcluir.HasValue || h.IdHorario != idHorarioExcluir.Value) &&
-                h.Activo &&
-                h.Solapa(candidato));
-        }
-
-        public void Agregar(HorarioCancha horario) => _horarios.Add(horario);
-
-        public void Modificar(HorarioCancha horario)
-        {
-            var existente = ObtenerPorId(horario.IdHorario);
-            if (existente == null) return;
-
-            existente.IdCancha = horario.IdCancha;
-            existente.DiaSemana = horario.DiaSemana;
-            existente.HoraInicio = horario.HoraInicio;
-            existente.HoraFin = horario.HoraFin;
-            existente.Activo = horario.Activo;
-        }
-
-        public void CambiarEstado(int idHorario, bool nuevoEstado)
-        {
-            var horario = ObtenerPorId(idHorario);
-            if (horario != null)
-                horario.Activo = nuevoEstado;
-        }
-
-        public void DesactivarTodosPorCancha(int idCancha)
-        {
-            foreach (var horario in _horarios.Where(h => h.IdCancha == idCancha && h.Activo))
-                horario.Activo = false;
-        }
+        public HorarioCancha? ObtenerPorFranja(string diaSemana, TimeSpan horaInicio, TimeSpan horaFin)
+            => _horarios.FirstOrDefault(h =>
+                h.DiaSemana == diaSemana && h.HoraInicio == horaInicio && h.HoraFin == horaFin && h.Activo);
     }
 }

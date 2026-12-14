@@ -119,7 +119,7 @@ public sealed class FrmReporteHorasPadel : Form
                         IdTurno = g.Key,
                         Cliente = $"{primero.TurnoReservado.Cliente.Persona.Nombre} {primero.TurnoReservado.Cliente.Persona.Apellido}",
                         Modalidad = primero.TurnoReservado.Modalidad == TurnoReservado.ModalidadFijo ? "Fija" : "Por día",
-                        Cancha = primero.HorarioCancha.Cancha?.Nombre ?? "",
+                        Cancha = primero.Cancha?.Nombre ?? "",
                         Horario = $"{primero.HorarioCancha.HoraInicio:hh\\:mm}–{primero.HorarioCancha.HoraFin:hh\\:mm}",
                         Cantidad = g.Count(),
                         UltimaCancelacion = ultima,
@@ -162,7 +162,7 @@ public sealed class FrmHistorialTurnosCancelados : Form
         {
             Fecha = i.Fecha,
             Horario = $"{i.HorarioCancha.HoraInicio:hh\\:mm}–{i.HorarioCancha.HoraFin:hh\\:mm}",
-            Cancha = i.HorarioCancha.Cancha?.Nombre ?? "",
+            Cancha = i.Cancha?.Nombre ?? "",
             FechaCancelacion = i.FechaHoraCancelacion,
             Actor = i.EmpleadoCancelo == null ? "Usuario no disponible" : $"{i.EmpleadoCancelo.Persona.Nombre} {i.EmpleadoCancelo.Persona.Apellido} ({i.EmpleadoCancelo.NombreUsuario})"
         }).ToList();
