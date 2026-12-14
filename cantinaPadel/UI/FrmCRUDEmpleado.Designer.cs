@@ -88,7 +88,7 @@
             label1.Name = "label1";
             label1.Size = new Size(35, 20);
             label1.TabIndex = 2;
-            label1.Text = "DNI";
+            label1.Text = "DNI *";
             // 
             // txtDni
             // 
@@ -106,7 +106,7 @@
             label2.Name = "label2";
             label2.Size = new Size(66, 20);
             label2.TabIndex = 4;
-            label2.Text = "Apellido";
+            label2.Text = "Apellido *";
             // 
             // txtApellido
             // 
@@ -124,7 +124,7 @@
             label3.Name = "label3";
             label3.Size = new Size(64, 20);
             label3.TabIndex = 6;
-            label3.Text = "Nombre";
+            label3.Text = "Nombre *";
             // 
             // txtNombre
             // 
@@ -160,7 +160,7 @@
             label5.Name = "label5";
             label5.Size = new Size(59, 20);
             label5.TabIndex = 10;
-            label5.Text = "Usuario";
+            label5.Text = "Usuario *";
             // 
             // txtUsuario
             // 
@@ -187,7 +187,7 @@
             label6.Name = "label6";
             label6.Size = new Size(83, 20);
             label6.TabIndex = 13;
-            label6.Text = "Contraseña";
+            label6.Text = "Contraseña *";
             // 
             // label7
             // 
@@ -196,7 +196,7 @@
             label7.Name = "label7";
             label7.Size = new Size(31, 20);
             label7.TabIndex = 14;
-            label7.Text = "Rol";
+            label7.Text = "Rol *";
             // 
             // cmbRol
             // 
@@ -214,7 +214,7 @@
             label8.Name = "label8";
             label8.Size = new Size(40, 20);
             label8.TabIndex = 16;
-            label8.Text = "CUIT";
+            label8.Text = "CUIT *";
             // 
             // txtCuit
             // 

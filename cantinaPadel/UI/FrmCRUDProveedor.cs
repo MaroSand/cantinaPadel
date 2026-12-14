@@ -84,16 +84,16 @@ namespace cantinaPadel.UI
             ConvencionCrudPersonas.ConfigurarCampo(lblDireccion, txtDireccion, panelCuerpo, 486, 176);
 
             chkEsCliente = new CheckBox { Text = "También es cliente", AutoSize = true };
-            lblEmailCliente = new Label { Text = "Email cliente:" };
+            lblEmailCliente = new Label { Text = "Email cliente: *" };
             txtEmailCliente = new TextBox { MaxLength = 100 };
 
             chkEsEmpleado = new CheckBox { Text = "También es empleado", AutoSize = true };
-            lblUsuarioEmpleado = new Label { Text = "Usuario:" };
+            lblUsuarioEmpleado = new Label { Text = "Usuario: *" };
             txtUsuarioEmpleado = new TextBox { MaxLength = 50 };
-            lblContrasenaEmpleado = new Label { Text = "Contraseña:" };
+            lblContrasenaEmpleado = new Label { Text = "Contraseña: *" };
             txtContrasenaEmpleado = new TextBox
             { MaxLength = 8, UseSystemPasswordChar = true };
-            lblRolEmpleado = new Label { Text = "Rol:" };
+            lblRolEmpleado = new Label { Text = "Rol: *" };
             cmbRolEmpleado = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
             cmbRolEmpleado.Items.AddRange(new object[] { "Admin", "Empleado" });
             cmbRolEmpleado.SelectedIndex = 1;
@@ -120,6 +120,7 @@ namespace cantinaPadel.UI
 
         private void ActualizarVisibilidadRoles()
         {
+            lblDni.Text = chkEsEmpleado.Checked ? "DNI: *" : "DNI:";
             lblEmailCliente.Visible = txtEmailCliente.Visible = chkEsCliente.Checked;
             lblUsuarioEmpleado.Visible = txtUsuarioEmpleado.Visible = chkEsEmpleado.Checked;
             lblContrasenaEmpleado.Visible = txtContrasenaEmpleado.Visible = chkEsEmpleado.Checked;

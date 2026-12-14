@@ -203,7 +203,7 @@
             lblCuit.Name = "lblCuit";
             lblCuit.Size = new System.Drawing.Size(264, 32);
             lblCuit.TabIndex = 4;
-            lblCuit.Text = "CUIT (XX-XXXXXXXX-X):";
+            lblCuit.Text = "CUIT (XX-XXXXXXXX-X): *";
             // 
             // txtCuit
             // 

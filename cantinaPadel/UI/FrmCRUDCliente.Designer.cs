@@ -205,7 +205,7 @@
             label2.Name = "label2";
             label2.Size = new Size(69, 20);
             label2.TabIndex = 3;
-            label2.Text = "Apellido:";
+            label2.Text = "Apellido: *";
             // 
             // txtApellido
             // 
@@ -234,7 +234,7 @@
             label1.Name = "label1";
             label1.Size = new Size(67, 20);
             label1.TabIndex = 0;
-            label1.Text = "Nombre:";
+            label1.Text = "Nombre: *";
             // 
             // FrmCRUDCliente
             // 

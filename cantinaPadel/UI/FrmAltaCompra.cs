@@ -25,16 +25,15 @@ namespace cantinaPadel.UI
         private List<ProveedorOpcion> _proveedoresActivos = new();
         private ProveedorOpcion? _proveedorElegido;
         private bool _actualizandoComboProveedores;
+        private ListaSugerenciasTextBox _sugerenciasProveedores = null!;
 
         // Timer de debounce del buscador: cada tecla lo reinicia y la búsqueda real se hace cuando se deja de tipear 300ms
         // Como el lector de código de barras "tipea" muy rápido, la búsqueda se dispara recién cuando termina de leer
         private readonly System.Windows.Forms.Timer _debounceBusqueda = new() { Interval = 300 };
 
-        // Evita reentrancia cuando se actualiza la lista desplegable del buscador.
-        private bool _actualizandoCombo;
-
         // Evita que al completar el texto del buscador por código (al elegir un producto) se dispare una nueva búsqueda
         private bool _suprimirBusqueda;
+        private ListaSugerenciasTextBox _sugerenciasProductos = null!;
 
         // Producto elegido en el buscador, a la espera de cantidad y costo para agregarlo a la compra
         private Producto? _productoElegido;
@@ -179,17 +178,7 @@ namespace cantinaPadel.UI
             Text = "Nueva Compra";
             CancelButton = btnCancelar;
 
-            cmbProveedor.DropDownStyle = ComboBoxStyle.DropDown;
-            cmbProveedor.AutoCompleteMode = AutoCompleteMode.None;
-            cmbProveedor.MaxDropDownItems = 10;
-            cmbProveedor.DropDownHeight = 240;
-            cmbProveedor.DropDownWidth = 480;
             cmbProveedor.MaxLength = 100;
-            txtBuscarProducto.DropDownStyle = ComboBoxStyle.DropDown;
-            txtBuscarProducto.AutoCompleteMode = AutoCompleteMode.None;
-            txtBuscarProducto.MaxDropDownItems = 10;
-            txtBuscarProducto.DropDownHeight = 240;
-            txtBuscarProducto.DropDownWidth = 620;
 
             btnCancelar.Text = _modoEmbebido ? "Descartar compra" : "Cancelar";
 
@@ -211,6 +200,7 @@ namespace cantinaPadel.UI
             nudCantidad.Value = 1;
 
             MostrarInfo(string.Empty, esError: false);
+            _ayudaTeclado.SetToolTip(cmbProveedor, "Escribí para filtrar proveedores. Flechas para recorrer coincidencias; Enter para elegir.");
             _ayudaTeclado.SetToolTip(txtBuscarProducto, "Buscá o escaneá un producto. Flechas para recorrer coincidencias; Enter para elegir; F2 para ir a cantidad.");
             _ayudaTeclado.SetToolTip(nudCantidad, "Ingresá la cantidad y presioná Enter para revisar el costo.");
             _ayudaTeclado.SetToolTip(txtCostoUnitario, "Revisá el costo unitario de compra. Enter agrega el producto al detalle.");
@@ -219,9 +209,17 @@ namespace cantinaPadel.UI
 
         private void SuscribirEventos()
         {
+            _sugerenciasProveedores = new ListaSugerenciasTextBox(cmbProveedor, this, 480);
+            _sugerenciasProveedores.OpcionConfirmada += opcion => ConfirmarProveedor(opcion as ProveedorOpcion);
+            _sugerenciasProductos = new ListaSugerenciasTextBox(txtBuscarProducto, this, 620);
+            _sugerenciasProductos.OpcionConfirmada += opcion =>
+            {
+                if (opcion is ProductoItem item)
+                    ElegirProducto(item.Producto);
+            };
+
             txtBuscarProducto.TextChanged += txtBuscarProducto_TextChanged;
             txtBuscarProducto.KeyDown += txtBuscarProducto_KeyDown;
-            txtBuscarProducto.SelectionChangeCommitted += txtBuscarProducto_SelectionChangeCommitted;
             nudCantidad.KeyDown += nudCantidad_KeyDown;
             txtCostoUnitario.KeyPress += txtCostoUnitario_KeyPress;
             txtCostoUnitario.KeyDown += txtCostoUnitario_KeyDown;
@@ -231,13 +229,8 @@ namespace cantinaPadel.UI
                 _errores.SetError(txtCostoUnitario, string.Empty);
                 ActualizarEstadoAcciones();
             };
-            cmbProveedor.TextUpdate += cmbProveedor_TextUpdate;
-            cmbProveedor.SelectionChangeCommitted += (_, _) =>
-            {
-                _proveedorElegido = cmbProveedor.SelectedItem as ProveedorOpcion;
-                _errores.SetError(cmbProveedor, string.Empty);
-                ActualizarEstadoAcciones();
-            };
+            cmbProveedor.TextChanged += cmbProveedor_TextChanged;
+            cmbProveedor.KeyDown += cmbProveedor_KeyDown;
             txtBuscarProducto.TextChanged += (_, _) => _errores.SetError(txtBuscarProducto, string.Empty);
             btnQuitar.Click += btnQuitar_Click;
             btnVaciar.Click += btnVaciar_Click;
@@ -249,13 +242,13 @@ namespace cantinaPadel.UI
             Disposed += (_, _) => _debounceBusqueda.Dispose();
         }
 
-        // El combo arranca sin proveedor preseleccionado: hay que elegirlo explícitamente
+        // El proveedor se selecciona explícitamente desde las sugerencias.
         private bool CargarProveedores()
         {
             try
             {
                 _proveedoresActivos = _logicaCompra.ObtenerProveedoresActivos();
-                MostrarOpcionesProveedor(string.Empty, desplegar: false);
+                _sugerenciasProveedores.ActualizarOpciones(_proveedoresActivos.Cast<object>(), mostrar: false);
                 return true;
             }
             catch (Exception ex)
@@ -266,29 +259,26 @@ namespace cantinaPadel.UI
             }
         }
 
-        private void cmbProveedor_TextUpdate(object? sender, EventArgs e)
+        private void cmbProveedor_TextChanged(object? sender, EventArgs e)
         {
             if (_actualizandoComboProveedores) return;
 
             _proveedorElegido = null;
-            if (cmbProveedor.DroppedDown
-                && cmbProveedor.SelectedItem is ProveedorOpcion previsualizado
-                && string.Equals(cmbProveedor.Text, previsualizado.Texto, StringComparison.CurrentCultureIgnoreCase))
-            {
-                ActualizarEstadoAcciones();
-                return;
-            }
-
             string texto = cmbProveedor.Text;
             var coincidencias = string.IsNullOrWhiteSpace(texto)
                 ? _proveedoresActivos
-                : _proveedoresActivos
-                    .Where(p => p.Texto.Contains(texto.Trim(), StringComparison.CurrentCultureIgnoreCase))
-                    .ToList();
-
-            MostrarOpcionesProveedor(texto, desplegar: !string.IsNullOrWhiteSpace(texto));
+                : texto.Trim().Length < 2
+                    ? new List<ProveedorOpcion>()
+                    : ObtenerCoincidenciasProveedor(texto);
+            _sugerenciasProveedores.ActualizarOpciones(
+                coincidencias.Cast<object>(),
+                mostrar: !string.IsNullOrWhiteSpace(texto));
 
             if (string.IsNullOrWhiteSpace(texto))
+            {
+                _errores.SetError(cmbProveedor, string.Empty);
+            }
+            else if (texto.Trim().Length < 2)
             {
                 _errores.SetError(cmbProveedor, string.Empty);
             }
@@ -301,38 +291,67 @@ namespace cantinaPadel.UI
                 _errores.SetError(cmbProveedor, string.Empty);
             }
 
-            _errores.SetError(cmbProveedor, string.Empty);
             ActualizarEstadoAcciones();
         }
 
-        private void MostrarOpcionesProveedor(string texto, bool desplegar)
+        private List<ProveedorOpcion> ObtenerCoincidenciasProveedor(string texto)
         {
-            var opciones = string.IsNullOrWhiteSpace(texto)
-                ? _proveedoresActivos
-                : _proveedoresActivos
-                    .Where(p => p.Texto.Contains(texto.Trim(), StringComparison.CurrentCultureIgnoreCase))
-                    .ToList();
+            if (string.IsNullOrWhiteSpace(texto))
+                return _proveedoresActivos.ToList();
 
+            string termino = texto.Trim();
+            return _proveedoresActivos
+                .Where(p => p.Texto.Contains(termino, StringComparison.CurrentCultureIgnoreCase))
+                .OrderBy(p => CoincidenciaBusqueda.Prioridad(termino, p.Texto))
+                .ThenBy(p => p.Texto, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+        }
+
+        private void cmbProveedor_KeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Down || e.KeyCode == Keys.Up)
+            {
+                e.SuppressKeyPress = true;
+                _sugerenciasProveedores.MoverSeleccion(e.KeyCode == Keys.Down ? 1 : -1);
+                return;
+            }
+
+            if (e.KeyCode == Keys.Escape)
+            {
+                _sugerenciasProveedores.Ocultar();
+                e.SuppressKeyPress = true;
+                return;
+            }
+
+            if (e.KeyCode != Keys.Enter) return;
+
+            e.SuppressKeyPress = true;
+            if ((_proveedorElegido == null && !string.IsNullOrWhiteSpace(cmbProveedor.Text)
+                 || _sugerenciasProveedores.EstaVisible)
+                && _sugerenciasProveedores.ObtenerSeleccionParaConfirmar() is ProveedorOpcion proveedor)
+                ConfirmarProveedor(proveedor);
+        }
+
+        private void ConfirmarProveedor(ProveedorOpcion? proveedor)
+        {
+            if (proveedor == null) return;
+
+            _proveedorElegido = proveedor;
             _actualizandoComboProveedores = true;
             try
             {
-                cmbProveedor.BeginUpdate();
-                cmbProveedor.DroppedDown = false;
-                cmbProveedor.Items.Clear();
-                cmbProveedor.Items.AddRange(opciones.Cast<object>().ToArray());
-                cmbProveedor.SelectedIndex = -1;
-                cmbProveedor.Text = texto;
-                cmbProveedor.SelectionStart = texto.Length;
+                cmbProveedor.Text = proveedor.Texto;
+                cmbProveedor.SelectionStart = cmbProveedor.Text.Length;
                 cmbProveedor.SelectionLength = 0;
             }
             finally
             {
-                cmbProveedor.EndUpdate();
                 _actualizandoComboProveedores = false;
             }
 
-            if (desplegar && opciones.Count > 0 && cmbProveedor.Focused)
-                cmbProveedor.DroppedDown = true;
+            _sugerenciasProveedores.ActualizarOpciones(_proveedoresActivos.Cast<object>(), mostrar: false);
+            _errores.SetError(cmbProveedor, string.Empty);
+            ActualizarEstadoAcciones();
         }
 
         private void ConfigurarGrilla()
@@ -381,11 +400,10 @@ namespace cantinaPadel.UI
 
         private void txtBuscarProducto_TextChanged(object? sender, EventArgs e)
         {
-            if (_suprimirBusqueda || _actualizandoCombo) return;
-            if (txtBuscarProducto.SelectedItem is ProductoItem seleccionado
-                && string.Equals(txtBuscarProducto.Text, seleccionado.ToString(), StringComparison.Ordinal)) return;
+            if (_suprimirBusqueda) return;
 
             _debounceBusqueda.Stop();
+            LimpiarCombo();
 
             // Si el usuario vuelve a escribir en el buscador, se descarta el producto que había elegido
             DescartarProductoElegido();
@@ -402,7 +420,6 @@ namespace cantinaPadel.UI
             }
 
             MostrarInfo("Buscando coincidencias…", esError: false);
-            LimpiarCombo();
             _debounceBusqueda.Start();
         }
 
@@ -426,7 +443,15 @@ namespace cantinaPadel.UI
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;
-                MoverSeleccionCombo(e.KeyCode == Keys.Down ? 1 : -1);
+                _sugerenciasProductos.MoverSeleccion(e.KeyCode == Keys.Down ? 1 : -1);
+                return;
+            }
+
+            if (e.KeyCode == Keys.Escape)
+            {
+                _sugerenciasProductos.Ocultar();
+                e.Handled = true;
+                e.SuppressKeyPress = true;
                 return;
             }
 
@@ -435,8 +460,7 @@ namespace cantinaPadel.UI
             e.Handled = true;
             e.SuppressKeyPress = true;
 
-            // Si se apretó Enter antes de que venza el debounce, el combo todavía muestra resultados del texto anterior:
-            // se busca ya mismo con el texto actual para no elegir un producto equivocado
+            // Si se apretó Enter antes de que venza el debounce, se busca el texto actual antes de elegir.
             bool busquedaPendiente = _debounceBusqueda.Enabled;
             if (busquedaPendiente)
             {
@@ -450,33 +474,13 @@ namespace cantinaPadel.UI
                 return;
             }
 
-            if (txtBuscarProducto.SelectedItem is ProductoItem resaltado)
-            {
-                ElegirProducto(resaltado.Producto);
-                return;
-            }
-
-            if (txtBuscarProducto.Items.Count > 0)
-            {
-                MoverSeleccionCombo(1);
-                return;
-            }
-
-            if (!busquedaPendiente)
+            if (!busquedaPendiente && _sugerenciasProductos.ObtenerSeleccionParaConfirmar() == null)
                 BuscarProductos(avisarSiNoHayResultados: true);
-        }
 
-        private void txtBuscarProducto_SelectionChangeCommitted(object? sender, EventArgs e)
-        {
-            if (_actualizandoCombo) return;
-            if (txtBuscarProducto.SelectedItem is not ProductoItem item) return;
-
-            BeginInvoke((MethodInvoker)(() =>
+            if (_sugerenciasProductos.ObtenerSeleccionParaConfirmar() is ProductoItem sugerencia)
             {
-                // La navegación por flechas solo resalta; elegir con el mouse confirma la opción al cerrar la lista.
-                if (IsDisposed || txtBuscarProducto.DroppedDown || !ReferenceEquals(txtBuscarProducto.SelectedItem, item)) return;
-                ElegirProducto(item.Producto);
-            }));
+                ElegirProducto(sugerencia.Producto);
+            }
         }
 
         private void BuscarProductos(bool avisarSiNoHayResultados = false)
@@ -531,63 +535,17 @@ namespace cantinaPadel.UI
 
         private void MostrarResultados(List<Producto> resultados)
         {
-            string texto = txtBuscarProducto.Text;
-            bool mantenerAbierto = txtBuscarProducto.Focused;
-            _actualizandoCombo = true;
-            try
-            {
-                txtBuscarProducto.BeginUpdate();
-                txtBuscarProducto.DroppedDown = false;
-                txtBuscarProducto.SelectedIndex = -1;
-                txtBuscarProducto.Items.Clear();
-
-                foreach (var p in resultados)
-                    txtBuscarProducto.Items.Add(new ProductoItem(p));
-
-                txtBuscarProducto.SelectedIndex = -1;
-                txtBuscarProducto.Text = texto;
-                txtBuscarProducto.SelectionStart = txtBuscarProducto.Text.Length;
-                txtBuscarProducto.SelectionLength = 0;
-            }
-            finally
-            {
-                txtBuscarProducto.EndUpdate();
-                _actualizandoCombo = false;
-            }
-
-            if (resultados.Count > 0 && mantenerAbierto)
-                txtBuscarProducto.DroppedDown = true;
+            string textoBusqueda = SepararCantidad(txtBuscarProducto.Text).texto;
+            var productosOrdenados = resultados
+                .OrderBy(p => CoincidenciaBusqueda.Prioridad(textoBusqueda, p.Nombre, p.CodigoBarras))
+                .ThenBy(p => p.Nombre, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+            _sugerenciasProductos.ActualizarOpciones(productosOrdenados.Select(p => (object)new ProductoItem(p)));
         }
 
         private void LimpiarCombo()
         {
-            string texto = txtBuscarProducto.Text;
-            _actualizandoCombo = true;
-            try
-            {
-                txtBuscarProducto.DroppedDown = false;
-                txtBuscarProducto.SelectedIndex = -1;
-                txtBuscarProducto.Items.Clear();
-                txtBuscarProducto.Text = texto;
-                txtBuscarProducto.SelectionStart = txtBuscarProducto.Text.Length;
-                txtBuscarProducto.SelectionLength = 0;
-            }
-            finally
-            {
-                _actualizandoCombo = false;
-            }
-        }
-
-        private void MoverSeleccionCombo(int direccion)
-        {
-            if (txtBuscarProducto.Items.Count == 0) return;
-
-            int nuevoIndice = Math.Max(0, Math.Min(txtBuscarProducto.Items.Count - 1, txtBuscarProducto.SelectedIndex + direccion));
-            _actualizandoCombo = true;
-            try { txtBuscarProducto.SelectedIndex = nuevoIndice; }
-            finally { _actualizandoCombo = false; }
-            if (!txtBuscarProducto.DroppedDown)
-                txtBuscarProducto.DroppedDown = true;
+            _sugerenciasProductos.ActualizarOpciones(Array.Empty<object>());
         }
 
         // El producto queda elegido: se muestra su nombre en el buscador, se sugiere su costo actual y el foco pasa a la cantidad
@@ -1057,16 +1015,13 @@ namespace cantinaPadel.UI
             _actualizandoComboProveedores = true;
             try
             {
-                cmbProveedor.DroppedDown = false;
-                cmbProveedor.Items.Clear();
-                cmbProveedor.Items.AddRange(_proveedoresActivos.Cast<object>().ToArray());
-                cmbProveedor.SelectedIndex = -1;
                 cmbProveedor.Text = string.Empty;
             }
             finally
             {
                 _actualizandoComboProveedores = false;
             }
+            _sugerenciasProveedores.ActualizarOpciones(Array.Empty<object>());
 
             txtComprobante.Clear();
             dtpFecha.Value = DateTime.Today;
