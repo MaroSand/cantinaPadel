@@ -588,8 +588,6 @@ namespace cantinaPadel.Tests
                 c.Nombre.Equals(nombre, StringComparison.OrdinalIgnoreCase) &&
                 (!idCanchaExcluir.HasValue || c.IdCancha != idCanchaExcluir.Value));
 
-        public int ObtenerIdCategoriaHoraPadel() => 1;
-
         public void Agregar(Cancha cancha) => _canchas.Add(cancha);
 
         public void Modificar(Cancha cancha)

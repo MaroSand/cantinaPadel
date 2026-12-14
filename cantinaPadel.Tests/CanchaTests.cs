@@ -18,7 +18,7 @@ namespace cantinaPadel.Tests
         // Agregar
 
         [TestMethod]
-        public void Agregar_DatosValidos_CreaElProductoHoraPadelAsociado()
+        public void Agregar_DatosValidos_NoCreaUnProductoAsociado()
         {
             var repo = new CanchaRepositoryFake();
             var logica = CrearLogica(repo);
@@ -26,12 +26,10 @@ namespace cantinaPadel.Tests
 
             logica.Agregar(cancha);
 
-            // El nombre se normaliza (Trim) y se crea el producto "Hora Padel" en $0, a completar después desde Actualización de Precios
+            // El nombre se normaliza y el alta de la cancha no debe crear productos.
             Assert.AreEqual("Cancha 3", cancha.Nombre);
-            Assert.IsNotNull(cancha.Producto);
-            Assert.AreEqual("Hora Padel - Cancha 3", cancha.Producto!.Nombre);
-            Assert.AreEqual(0m, cancha.Producto.PrecioVenta);
-            Assert.IsTrue(cancha.Producto.Activo);
+            Assert.IsNull(cancha.IdProducto);
+            Assert.IsNull(cancha.Producto);
         }
 
         [TestMethod]
