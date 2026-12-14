@@ -14,10 +14,9 @@ namespace cantinaPadel.Models
         [Required]
         public string Nombre { get; set; } = string.Empty;
 
-        // FK al producto "Hora Padel" de esta cancha (ver comentario en el script SQL:
-        // precio_venta del producto = precio por hora, fijo, no varía según horario del día)
+        // FK opcional conservada para compatibilidad con canchas existentes vinculadas a un producto.
         [Column("id_producto")]
-        public int IdProducto { get; set; }
+        public int? IdProducto { get; set; }
 
         [Column("activa")]
         public bool Activa { get; set; } = true;

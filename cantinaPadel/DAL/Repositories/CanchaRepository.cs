@@ -43,22 +43,9 @@ namespace cantinaPadel.DAL.Repositories
                 (!idCanchaExcluir.HasValue || c.IdCancha != idCanchaExcluir.Value));
         }
 
-        public int ObtenerIdCategoriaHoraPadel()
-        {
-            using var ctx = new AppDbContext();
-            var categoria = ctx.Categorias.FirstOrDefault(c => c.Nombre == Categoria.NombreCategoriaHoraPadel);
-
-            if (categoria == null)
-                throw new InvalidOperationException(
-                    "No existe la categoría 'Hora Padel'. Debe crearse en la base antes de dar de alta una cancha.");
-
-            return categoria.IdCategoria;
-        }
-
         public void Agregar(Cancha cancha)
         {
             using var ctx = new AppDbContext();
-            // El producto "Hora Padel" viaja embebido en cancha.Producto y EF lo inserta junto con la cancha en la misma transacción
             ctx.Canchas.Add(cancha);
             ctx.SaveChanges();
         }

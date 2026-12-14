@@ -24,19 +24,10 @@ namespace cantinaPadel.BLL
         public void Agregar(Cancha cancha)
         {
             Validar(cancha, esAlta: true);
-
-            cancha.Producto = new Producto
-            {
-                Nombre = $"Hora Padel - {cancha.Nombre}",
-                IdCategoria = _repo.ObtenerIdCategoriaHoraPadel(),
-                PrecioVenta = 0m,
-                Activo = true
-            };
-
             _repo.Agregar(cancha);
         }
 
-        // El nombre y el estado pueden cambiar acá; el precio se maneja aparte, desde Actualización de Precios
+        // El nombre y el estado de la cancha se actualizan de forma independiente.
         public void Modificar(Cancha cancha)
         {
             Validar(cancha, esAlta: false);

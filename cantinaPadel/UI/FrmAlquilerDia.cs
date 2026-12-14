@@ -179,6 +179,7 @@ namespace cantinaPadel.UI
             dgvHorarios = CrearGrilla();
             ConfigurarColumnasHorarios();
             dgvHorarios.SelectionChanged += dgvHorarios_SelectionChanged;
+            dgvHorarios.CellClick += dgvHorarios_CellClick;
             dgvHorarios.Enter += (_, _) => OcultarResultadosClientes();
 
             lblSeleccionHorario = CrearLeyenda("Elegí una banda libre para continuar.");
@@ -741,6 +742,26 @@ namespace cantinaPadel.UI
             lblSeleccionHorario.Text = $"Horario seleccionado: {dgvHorarios.CurrentRow.Cells["Horario"].Value}";
             ActualizarEstadoBotonReservar();
             ActualizarResumenReserva();
+        }
+
+        private void dgvHorarios_CellClick(object? sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0)
+                return;
+
+            string estado = dgvHorarios.Rows[e.RowIndex].Cells["Estado"].Value?.ToString() ?? string.Empty;
+            string? mensaje = ObtenerMensajeHorarioOcupado(estado);
+            if (mensaje == null)
+                return;
+
+            MessageBox.Show(mensaje, "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        internal static string? ObtenerMensajeHorarioOcupado(string estado)
+        {
+            return string.Equals(estado, "Ocupado", StringComparison.OrdinalIgnoreCase)
+                ? "Horario ocupado. Seleccione una banda horaria libre"
+                : null;
         }
 
         private void txtBuscarCliente_KeyDown(object? sender, KeyEventArgs e)
