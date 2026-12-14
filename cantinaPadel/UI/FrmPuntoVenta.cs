@@ -26,9 +26,8 @@ namespace cantinaPadel.UI
         // se dispara la búsqueda real
         private readonly System.Windows.Forms.Timer _debounceBusqueda = new() { Interval = 300 };
 
-        // Evita reentrancia al actualizar las opciones dentro de la misma barra de búsqueda.
-        private bool _actualizandoComboResultados;
         private int? _cantidadPrefijoBusqueda;
+        private ListaSugerenciasTextBox _sugerenciasProductos = null!;
 
         // El lector HID escribe como teclado. Solo una secuencia de teclas rápida se trata como escaneo.
         private long _ultimaTeclaBusquedaTicks;
@@ -60,11 +59,19 @@ namespace cantinaPadel.UI
         private void FrmPuntoVenta_Load(object sender, EventArgs e)
         {
             ConfigurarGrillaCarrito();
+            _sugerenciasProductos = new ListaSugerenciasTextBox(txtBuscarProducto, tabVenta, 420);
+            _sugerenciasProductos.OpcionConfirmada += opcion =>
+            {
+                if (opcion is ProductoComboItem item)
+                {
+                    _debounceBusqueda.Stop();
+                    AgregarProductoAlCarrito(item.Producto, limpiarBusqueda: true);
+                }
+            };
 
             // Se suscriben los eventos de controles
             txtBuscarProducto.KeyDown += txtBuscarProducto_KeyDown;
             txtBuscarProducto.TextChanged += txtBuscarProducto_TextChanged;
-            txtBuscarProducto.SelectionChangeCommitted += txtBuscarProducto_SelectionChangeCommitted;
             btnQuitarDelCarrito.Click += btnQuitarDelCarrito_Click;
             btnVaciarCarrito.Click += btnVaciarCarrito_Click;
             nudCantidad.KeyDown += nudCantidad_KeyDown;
@@ -318,8 +325,7 @@ namespace cantinaPadel.UI
         // ingresado coincide exacto con el código de barras de un producto, se lo agrega directo al carrito
         // si no, se muestran las coincidencias debajo de la misma barra de búsqueda
 
-        // Con las flechas Arriba/Abajo se navega el combo sin sacar el foco del textbox
-        // Enter agrega la opción resaltada, si no hay ninguna resaltada, busca ya mismo
+        // Las sugerencias se navegan sin sacar el foco del campo de búsqueda.
         private void txtBuscarProducto_KeyDown(object sender, KeyEventArgs e)
         {
             // F2 salta al campo de cantidad (con el número seleccionado para pisarlo escribiendo)
@@ -334,7 +340,14 @@ namespace cantinaPadel.UI
             {
                 ReiniciarDeteccionEscaner();
                 e.SuppressKeyPress = true;
-                MoverSeleccionCombo(e.KeyCode == Keys.Down ? 1 : -1);
+                _sugerenciasProductos.MoverSeleccion(e.KeyCode == Keys.Down ? 1 : -1);
+                return;
+            }
+
+            if (e.KeyCode == Keys.Escape && _sugerenciasProductos != null)
+            {
+                _sugerenciasProductos.Ocultar();
+                e.SuppressKeyPress = true;
                 return;
             }
 
@@ -359,35 +372,26 @@ namespace cantinaPadel.UI
                     BuscarProductosPorNombre(avisarSiNoHayResultados: true);
                 }
 
-                // Si hay una opción resaltada en el combo, Enter la agrega directo
-                if (txtBuscarProducto.SelectedItem is ProductoComboItem resaltado)
-                {
-                    AgregarProductoAlCarrito(resaltado.Producto, limpiarBusqueda: true);
-                    return;
-                }
-
-                if (txtBuscarProducto.Items.Count > 0)
-                {
-                    MoverSeleccionCombo(1);
-                    return;
-                }
-
-                if (!busquedaPendiente)
+                if (!busquedaPendiente && _sugerenciasProductos.ObtenerSeleccionParaConfirmar() == null)
                     BuscarProductosPorNombre(avisarSiNoHayResultados: true);
+
+                if (_sugerenciasProductos.ObtenerSeleccionParaConfirmar() is ProductoComboItem sugerencia)
+                {
+                    AgregarProductoAlCarrito(sugerencia.Producto, limpiarBusqueda: true);
+                }
             }
         }
 
-        // Enter desde el campo de cantidad: si ya hay un producto resaltado en el combo (porque se buscó
-        // antes de tocar la cantidad), lo agrega directo. Si no, manda el foco a la barra de búsqueda para
+        // Enter desde el campo de cantidad: si ya hay un resultado de búsqueda, lo agrega directo. Si no, manda el foco a la barra de búsqueda para
         // que el flujo "cantidad primero, después busco el producto" también funcione con Enter.
         private void nudCantidad_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.KeyCode != Keys.Enter) return;
             e.SuppressKeyPress = true;
 
-            if (txtBuscarProducto.SelectedItem is ProductoComboItem resaltado)
+            if (_sugerenciasProductos.ObtenerSeleccionParaConfirmar() is ProductoComboItem sugerencia)
             {
-                AgregarProductoAlCarrito(resaltado.Producto, limpiarBusqueda: true);
+                AgregarProductoAlCarrito(sugerencia.Producto, limpiarBusqueda: true);
             }
             else
             {
@@ -398,27 +402,9 @@ namespace cantinaPadel.UI
         }
 
 
-        // Mueve la selección del desplegable según la dirección indicada (1 = abajo, -1 = arriba).
-        private void MoverSeleccionCombo(int direccion)
-        {
-            if (txtBuscarProducto.Items.Count == 0) return;
-
-            int nuevoIndice = txtBuscarProducto.SelectedIndex + direccion;
-            nuevoIndice = Math.Max(0, Math.Min(txtBuscarProducto.Items.Count - 1, nuevoIndice));
-            _actualizandoComboResultados = true;
-            try { txtBuscarProducto.SelectedIndex = nuevoIndice; }
-            finally { _actualizandoComboResultados = false; }
-            if (!txtBuscarProducto.DroppedDown)
-                txtBuscarProducto.DroppedDown = true;
-        }
-
         // Cada vez que se tipea algo en la barra de búsqueda, se reinicia el timer de debounce. Si el texto tiene menos de 2 caracteres, se limpia el combo y no se hace la búsqueda
         private void txtBuscarProducto_TextChanged(object sender, EventArgs e)
         {
-            if (_actualizandoComboResultados) return;
-            if (txtBuscarProducto.SelectedItem is ProductoComboItem seleccionado
-                && string.Equals(txtBuscarProducto.Text, seleccionado.ToString(), StringComparison.Ordinal)) return;
-
             _debounceBusqueda.Stop();
 
             if (string.IsNullOrEmpty(txtBuscarProducto.Text))
@@ -544,69 +530,22 @@ namespace cantinaPadel.UI
         // Muestra las opciones con el stock disponible, descontando lo que ya está en el carrito.
         private void MostrarResultadosEnCombo(List<Producto> resultados)
         {
-            string texto = txtBuscarProducto.Text;
-            bool mantenerAbierto = txtBuscarProducto.Focused;
-            _actualizandoComboResultados = true;
-            try
+            string textoBusqueda = SepararCantidad(txtBuscarProducto.Text).texto;
+            var productosOrdenados = resultados
+                .OrderBy(p => CoincidenciaBusqueda.Prioridad(textoBusqueda, p.Nombre, p.CodigoBarras))
+                .ThenBy(p => p.Nombre, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+            var opciones = productosOrdenados.Select(p =>
             {
-                txtBuscarProducto.BeginUpdate();
-                txtBuscarProducto.DroppedDown = false;
-                txtBuscarProducto.SelectedIndex = -1;
-                txtBuscarProducto.Items.Clear();
-
-                foreach (var p in resultados)
-                {
-                    int stockDisponible = Math.Max(0, p.StockActual - _logicaCarrito.ObtenerCantidadEnCarrito(p.IdProducto));
-                    txtBuscarProducto.Items.Add(new ProductoComboItem(p, stockDisponible));
-                }
-
-                txtBuscarProducto.SelectedIndex = -1;
-                txtBuscarProducto.Text = texto;
-                txtBuscarProducto.SelectionStart = txtBuscarProducto.Text.Length;
-                txtBuscarProducto.SelectionLength = 0;
-
-            }
-            finally
-            {
-                txtBuscarProducto.EndUpdate();
-                _actualizandoComboResultados = false;
-            }
-
-            if (resultados.Count > 0 && mantenerAbierto)
-                txtBuscarProducto.DroppedDown = true;
+                int stockDisponible = Math.Max(0, p.StockActual - _logicaCarrito.ObtenerCantidadEnCarrito(p.IdProducto));
+                return (object)new ProductoComboItem(p, stockDisponible);
+            });
+            _sugerenciasProductos.ActualizarOpciones(opciones);
         }
 
         private void LimpiarCombo()
         {
-            string texto = txtBuscarProducto.Text;
-            _actualizandoComboResultados = true;
-            try
-            {
-                txtBuscarProducto.DroppedDown = false;
-                txtBuscarProducto.SelectedIndex = -1;
-                txtBuscarProducto.Items.Clear();
-                txtBuscarProducto.Text = texto;
-                txtBuscarProducto.SelectionStart = txtBuscarProducto.Text.Length;
-                txtBuscarProducto.SelectionLength = 0;
-            }
-            finally
-            {
-                _actualizandoComboResultados = false;
-            }
-        }
-
-        // Al elegir una opción, se agrega al carrito y se limpia la barra de búsqueda.
-        private void txtBuscarProducto_SelectionChangeCommitted(object sender, EventArgs e)
-        {
-            if (_actualizandoComboResultados) return;
-            if (txtBuscarProducto.SelectedItem is not ProductoComboItem item) return;
-
-            BeginInvoke((MethodInvoker)(() =>
-            {
-                // Las flechas pueden cambiar la opción resaltada sin que el usuario haya terminado de elegirla.
-                if (IsDisposed || txtBuscarProducto.DroppedDown || !ReferenceEquals(txtBuscarProducto.SelectedItem, item)) return;
-                AgregarProductoAlCarrito(item.Producto, limpiarBusqueda: true);
-            }));
+            _sugerenciasProductos.ActualizarOpciones(Array.Empty<object>());
         }
 
         // Agrega un producto al carrito. limpiarBusqueda=true después de un agregado exitoso (por código de

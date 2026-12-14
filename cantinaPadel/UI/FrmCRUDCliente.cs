@@ -121,6 +121,7 @@ namespace cantinaPadel.UI
 
         private void ActualizarVisibilidadRoles()
         {
+            label3.Text = chkEsEmpleado.Checked ? "DNI: *" : "DNI:";
             lblNombreEmpresa.Visible = txtNombreEmpresa.Visible = chkEsProveedor.Checked;
             lblUsuarioEmpleado.Visible = txtUsuarioEmpleado.Visible = chkEsEmpleado.Checked;
             lblContrasenaEmpleado.Visible = txtContrasenaEmpleado.Visible = chkEsEmpleado.Checked;

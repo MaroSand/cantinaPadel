@@ -59,6 +59,15 @@ namespace cantinaPadel.BLL
             using var ctx = new AppDbContext();
             using var tx = ctx.Database.BeginTransaction();
 
+            var personasConDocumentosCoincidentes = ctx.Personas
+                .AsNoTracking()
+                .Where(p => p.IdPersona != persona.IdPersona &&
+                    ((!string.IsNullOrWhiteSpace(persona.Dni) && p.Dni == persona.Dni) ||
+                     (!string.IsNullOrWhiteSpace(persona.Cuit) && p.Cuit != null &&
+                      p.Cuit.Replace("-", "").Replace(" ", "") == persona.Cuit.Replace("-", "").Replace(" ", ""))))
+                .ToList();
+            ValidarDocumentosUnicos(persona, personasConDocumentosCoincidentes);
+
             Persona personaDb = ObtenerOAgregarPersona(ctx, persona);
             ActualizarPersona(personaDb, persona);
 
@@ -79,20 +88,11 @@ namespace cantinaPadel.BLL
 
         private static Persona ObtenerOAgregarPersona(AppDbContext ctx, Persona persona)
         {
-            Persona? personaDb = null;
-
             if (persona.IdPersona > 0)
             {
-                personaDb = ctx.Personas.FirstOrDefault(p => p.IdPersona == persona.IdPersona);
+                return ctx.Personas.FirstOrDefault(p => p.IdPersona == persona.IdPersona)
+                    ?? throw new ArgumentException("La persona que se intenta modificar no existe.");
             }
-
-            if (personaDb == null && !string.IsNullOrWhiteSpace(persona.Dni))
-            {
-                personaDb = ctx.Personas.FirstOrDefault(p => p.Dni == persona.Dni);
-            }
-
-            if (personaDb != null)
-                return personaDb;
 
             ctx.Personas.Add(persona);
             return persona;
@@ -164,15 +164,6 @@ namespace cantinaPadel.BLL
             if (usuarioDuplicado)
                 throw new ArgumentException("El nombre de usuario ya está registrado en el sistema.");
 
-            bool dniDuplicado = !string.IsNullOrWhiteSpace(personaDb.Dni) && ctx.Empleados
-                .Include(e => e.Persona)
-                .Any(e =>
-                    e.Persona.Dni == personaDb.Dni &&
-                    e.IdPersona != personaDb.IdPersona);
-
-            if (dniDuplicado)
-                throw new ArgumentException("El DNI ingresado ya pertenece a otra persona registrada como empleado.");
-
             if (empleadoDb == null)
             {
                 empleado.IdPersona = personaDb.IdPersona;
@@ -197,6 +188,31 @@ namespace cantinaPadel.BLL
             // El IdPersona ya determinó que se trata del empleado asociado a esta persona.
             if (empleadoDb != null && empleado.IdEmpleado > 0 && empleadoDb.IdEmpleado != empleado.IdEmpleado)
                 throw new ArgumentException("El DNI ingresado ya pertenece a otra persona registrada.");
+        }
+
+        internal static void ValidarDocumentosUnicos(Persona persona, IEnumerable<Persona> personasExistentes)
+        {
+            string? cuitNormalizado = NormalizarCuit(persona.Cuit);
+
+            foreach (var existente in personasExistentes)
+            {
+                if (existente.IdPersona == persona.IdPersona)
+                    continue;
+
+                if (!string.IsNullOrWhiteSpace(persona.Dni) && existente.Dni == persona.Dni)
+                    throw new ArgumentException("El DNI ingresado ya pertenece a otra persona registrada.");
+
+                if (cuitNormalizado != null && NormalizarCuit(existente.Cuit) == cuitNormalizado)
+                    throw new ArgumentException("El CUIT ingresado ya pertenece a otra persona registrada.");
+            }
+        }
+
+        private static string? NormalizarCuit(string? cuit)
+        {
+            if (string.IsNullOrWhiteSpace(cuit))
+                return null;
+
+            return cuit.Replace("-", "").Replace(" ", "").Trim();
         }
     }
 }

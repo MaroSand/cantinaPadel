@@ -29,7 +29,7 @@
         private void InitializeComponent()
         {
             lblBuscarProducto = new Label();
-            txtBuscarProducto = new ComboBox();
+            txtBuscarProducto = new TextBox();
             lblAyudaBusqueda = new Label();
             panel2 = new Panel();
             label2 = new Label();
@@ -87,14 +87,9 @@
             // 
             // txtBuscarProducto
             // 
-            txtBuscarProducto.DropDownStyle = ComboBoxStyle.DropDown;
-            txtBuscarProducto.FormattingEnabled = true;
             txtBuscarProducto.Location = new Point(30, 42);
             txtBuscarProducto.MaxLength = 100;
-            txtBuscarProducto.MaxDropDownItems = 10;
             txtBuscarProducto.Name = "txtBuscarProducto";
-            txtBuscarProducto.DropDownHeight = 240;
-            txtBuscarProducto.DropDownWidth = 420;
             txtBuscarProducto.Size = new Size(305, 28);
             txtBuscarProducto.TabIndex = 3;
             // 
@@ -499,7 +494,7 @@
         #endregion
 
         private Label lblBuscarProducto;
-        private ComboBox txtBuscarProducto;
+        private TextBox txtBuscarProducto;
         private Label lblAyudaBusqueda;
         private Panel panel2;
         private Panel panel3;

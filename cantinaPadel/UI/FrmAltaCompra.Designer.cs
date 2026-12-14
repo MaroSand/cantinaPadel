@@ -33,7 +33,7 @@
             lblComprobante = new Label();
             dtpFecha = new DateTimePicker();
             lblFecha = new Label();
-            cmbProveedor = new ComboBox();
+            cmbProveedor = new TextBox();
             lblProveedor = new Label();
             panelBuscador = new Panel();
             lblInfoProducto = new Label();
@@ -41,7 +41,7 @@
             lblCosto = new Label();
             nudCantidad = new NumericUpDown();
             lblCantidad = new Label();
-            txtBuscarProducto = new ComboBox();
+            txtBuscarProducto = new TextBox();
             lblBuscarProducto = new Label();
             panelDetalle = new Panel();
             lblTituloDetalle = new Label();
@@ -113,10 +113,9 @@
             // 
             // cmbProveedor
             // 
-            cmbProveedor.DropDownStyle = ComboBoxStyle.DropDown;
-            cmbProveedor.FormattingEnabled = true;
             cmbProveedor.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             cmbProveedor.Location = new Point(124, 15);
+            cmbProveedor.MaxLength = 100;
             cmbProveedor.Name = "cmbProveedor";
             cmbProveedor.Size = new Size(469, 28);
             cmbProveedor.TabIndex = 1;
@@ -198,14 +197,9 @@
             // 
             // txtBuscarProducto
             // 
-            txtBuscarProducto.DropDownStyle = ComboBoxStyle.DropDown;
-            txtBuscarProducto.FormattingEnabled = true;
             txtBuscarProducto.Location = new Point(30, 42);
-            txtBuscarProducto.MaxDropDownItems = 10;
             txtBuscarProducto.MaxLength = 100;
             txtBuscarProducto.Name = "txtBuscarProducto";
-            txtBuscarProducto.DropDownHeight = 240;
-            txtBuscarProducto.DropDownWidth = 620;
             txtBuscarProducto.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             txtBuscarProducto.Size = new Size(305, 28);
             txtBuscarProducto.TabIndex = 1;
@@ -362,7 +356,7 @@
         #endregion
 
         private Panel panelDatos;
-        private ComboBox cmbProveedor;
+        private TextBox cmbProveedor;
         private Label lblProveedor;
         private TextBox txtComprobante;
         private Label lblComprobante;
@@ -371,7 +365,7 @@
         private Panel panelBuscador;
         private NumericUpDown nudCantidad;
         private Label lblCantidad;
-        private ComboBox txtBuscarProducto;
+        private TextBox txtBuscarProducto;
         private Label lblBuscarProducto;
         private Panel panelDetalle;
         private Label lblTituloDetalle;

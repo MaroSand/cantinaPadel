@@ -102,7 +102,7 @@ namespace cantinaPadel.UI
         {
             if (_empleadoEdicion == null)
             {
-                if (cmbRol.Items.Count > 0) cmbRol.SelectedIndex = 0;
+                cmbRol.SelectedItem = "Empleado";
                 return;
             }
 
