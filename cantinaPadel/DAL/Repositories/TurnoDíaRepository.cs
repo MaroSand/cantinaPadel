@@ -5,82 +5,29 @@ namespace cantinaPadel.DAL.Repositories
 {
     public class TurnoDíaRepository : ITurnoDíaRepository
     {
-        public HorarioCancha? ObtenerHorarioPorFranja(int idCancha, string diaSemana, TimeSpan horaInicio, TimeSpan horaFin)
-        {
-            using var ctx = new AppDbContext();
-            // No se filtra por Activo acá: además de bandas configuradas (activas), esta búsqueda también debe reencontrar filas de HorarioCancha
-            // creadas antes solo para vincular una reserva (esas quedan con Activo=false, ver LogicaTurnoDia.RegistrarAlquiler)
-            // Si no las reencuentra, cada nueva reserva de la misma franja exacta crearía una fila nueva en vez de reutilizar la existente
-            return ctx.HorariosCancha
-                .Include(h => h.Cancha)
-                    .ThenInclude(c => c!.Producto)
-                .FirstOrDefault(h => h.IdCancha == idCancha
-                                  && h.DiaSemana == diaSemana
-                                  && h.HoraInicio == horaInicio
-                                  && h.HoraFin == horaFin);
-        }
-
-        public HorarioCancha? ObtenerHorarioPorId(int idHorario)
-        {
-            using var ctx = new AppDbContext();
-            return ctx.HorariosCancha
-                .Include(h => h.Cancha)
-                .FirstOrDefault(h => h.IdHorario == idHorario);
-        }
-
         public bool EstaDisponible(int idCancha, DateTime fecha, TimeSpan horaInicio, TimeSpan horaFin)
         {
             using var ctx = new AppDbContext();
             return !ctx.InstanciasTurno.Any(i =>
-                i.HorarioCancha.IdCancha == idCancha &&
+                i.IdCancha == idCancha &&
                 i.Fecha == fecha.Date &&
                 i.Estado == InstanciaTurno.EstadoActiva &&
                 i.HorarioCancha.HoraInicio < horaFin &&
                 horaInicio < i.HorarioCancha.HoraFin);
         }
 
-        public void RegistrarAlquiler(TurnoReservado turno, HorarioCancha horario, InstanciaTurno instancia)
+        public void RegistrarAlquiler(TurnoReservado turno, List<InstanciaTurno> instancias)
         {
-            RegistrarAlquiler(turno, new List<HorarioCancha> { horario }, new List<InstanciaTurno> { instancia });
-        }
-
-        public void RegistrarAlquiler(TurnoReservado turno, List<HorarioCancha> horarios, List<InstanciaTurno> instancias)
-        {
-            if (horarios.Count != instancias.Count)
-                throw new ArgumentException("La cantidad de horarios y de instancias debe coincidir.");
-
             using var ctx = new AppDbContext();
             using var tx = ctx.Database.BeginTransaction();
 
             ctx.TurnosReservados.Add(turno);
-            
-            var horariosPersistidos = new Dictionary<(int IdCancha, string DiaSemana, TimeSpan HoraInicio, TimeSpan HoraFin), HorarioCancha>();
 
-            for (int i = 0; i < instancias.Count; i++)
+            foreach (var instancia in instancias)
             {
-                var horario = horarios[i];
-                var instancia = instancias[i];
-                var clave = (horario.IdCancha, horario.DiaSemana, horario.HoraInicio, horario.HoraFin);
-
-                if (!horariosPersistidos.TryGetValue(clave, out var horarioPersistido))
-                {
-                    horarioPersistido = ctx.HorariosCancha.FirstOrDefault(h =>
-                        h.IdCancha == horario.IdCancha &&
-                        h.DiaSemana == horario.DiaSemana &&
-                        h.HoraInicio == horario.HoraInicio &&
-                        h.HoraFin == horario.HoraFin);
-
-                    if (horarioPersistido == null)
-                    {
-                        horarioPersistido = horario;
-                        ctx.HorariosCancha.Add(horarioPersistido);
-                    }
-
-                    horariosPersistidos[clave] = horarioPersistido;
-                }
-
                 instancia.TurnoReservado = turno;
-                instancia.HorarioCancha = horarioPersistido;
+                if (instancia.HorarioCancha != null)
+                    ctx.HorariosCancha.Attach(instancia.HorarioCancha);
                 ctx.InstanciasTurno.Add(instancia);
             }
 
@@ -94,8 +41,8 @@ namespace cantinaPadel.DAL.Repositories
 
             var query = ctx.InstanciasTurno
                 .Include(i => i.HorarioCancha)
-                    .ThenInclude(h => h.Cancha)
-                        .ThenInclude(c => c!.Producto)
+                .Include(i => i.Cancha)
+                    .ThenInclude(c => c.Producto)
                 .Include(i => i.TurnoReservado)
                     .ThenInclude(t => t.Cliente)
                         .ThenInclude(c => c.Persona)
@@ -104,10 +51,10 @@ namespace cantinaPadel.DAL.Repositories
                          && i.TurnoReservado.Estado == TurnoReservado.EstadoActivo);
 
             if (idCancha.HasValue && idCancha.Value > 0)
-                query = query.Where(i => i.HorarioCancha.IdCancha == idCancha.Value);
+                query = query.Where(i => i.IdCancha == idCancha.Value);
 
             return query
-                .OrderBy(i => i.HorarioCancha.Cancha!.Nombre)
+                .OrderBy(i => i.Cancha.Nombre)
                 .ThenBy(i => i.HorarioCancha.HoraInicio)
                 .ToList();
         }
@@ -118,8 +65,8 @@ namespace cantinaPadel.DAL.Repositories
 
             var query = ctx.InstanciasTurno
                 .Include(i => i.HorarioCancha)
-                    .ThenInclude(h => h.Cancha)
-                        .ThenInclude(c => c!.Producto)
+                .Include(i => i.Cancha)
+                    .ThenInclude(c => c.Producto)
                 .Include(i => i.TurnoReservado)
                     .ThenInclude(t => t.Cliente)
                         .ThenInclude(c => c.Persona)
@@ -143,7 +90,7 @@ namespace cantinaPadel.DAL.Repositories
             using var ctx = new AppDbContext();
             return ctx.InstanciasTurno
                 .Include(i => i.HorarioCancha)
-                    .ThenInclude(h => h.Cancha)
+                .Include(i => i.Cancha)
                 .Include(i => i.TurnoReservado)
                     .ThenInclude(t => t.Cliente)
                         .ThenInclude(c => c.Persona)

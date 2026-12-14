@@ -5,29 +5,15 @@ using cantinaPadel.Models;
 namespace cantinaPadel.Tests
 {
     // BLL: LogicaCancha - Alta/Modificación/Baja de canchas, con la regla de nombre único entre canchas
-    // (activas o no) al Agregar, Modificar y, al reactivar, también en CambiarEstado. Además, al dar de
-    // baja una cancha, sus horarios fijos se desactivan en cascada (ver región CambiarEstado)
+    // (activas o no) al Agregar, Modificar y, al reactivar, también en CambiarEstado. Los horarios son
+    // globales y no se modifican al cambiar el estado de una cancha.
     [TestClass]
     public class LogicaCanchaTests
     {
         private static Cancha CrearCancha(int id = 0, string nombre = "Cancha 1", bool activa = true)
             => new Cancha { IdCancha = id, Nombre = nombre, Activa = activa };
 
-        private static HorarioCancha CrearHorario(int id, int idCancha, bool activo = true)
-            => new HorarioCancha
-            {
-                IdHorario = id,
-                IdCancha = idCancha,
-                DiaSemana = "Lunes",
-                HoraInicio = TimeSpan.Parse("08:00"),
-                HoraFin = TimeSpan.Parse("10:00"),
-                Activo = activo
-            };
-
-        // Usamos siempre la fake de horarios (nunca el repo real) para que CambiarEstado, al desactivar en cascada,
-        // no intente pegarle a una base de datos real durante los tests
-        private static LogicaCancha CrearLogica(ICanchaRepository repo, HorarioCanchaRepositoryFake? horarioRepo = null)
-            => new LogicaCancha(repo, horarioRepo ?? new HorarioCanchaRepositoryFake());
+        private static LogicaCancha CrearLogica(ICanchaRepository repo) => new(repo);
 
         // Agregar
 
@@ -129,62 +115,6 @@ namespace cantinaPadel.Tests
             Assert.IsFalse(repo.ObtenerPorId(1)!.Activa);
         }
 
-        [TestMethod]
-        public void CambiarEstado_Desactivar_DesactivaEnCascadaLosHorariosDeEsaCancha()
-        {
-            var canchaRepo = new CanchaRepositoryFake();
-            canchaRepo.Cargar(CrearCancha(id: 1, nombre: "Cancha 1", activa: true));
-
-            var horarioRepo = new HorarioCanchaRepositoryFake();
-            horarioRepo.Cargar(
-                CrearHorario(id: 10, idCancha: 1, activo: true),
-                CrearHorario(id: 11, idCancha: 1, activo: true));
-
-            var logica = CrearLogica(canchaRepo, horarioRepo);
-
-            logica.CambiarEstado(1, nuevoEstado: false);
-
-            Assert.IsFalse(horarioRepo.ObtenerPorId(10)!.Activo);
-            Assert.IsFalse(horarioRepo.ObtenerPorId(11)!.Activo);
-        }
-
-        [TestMethod]
-        public void CambiarEstado_Desactivar_NoTocaHorariosDeOtraCancha()
-        {
-            var canchaRepo = new CanchaRepositoryFake();
-            canchaRepo.Cargar(
-                CrearCancha(id: 1, nombre: "Cancha 1", activa: true),
-                CrearCancha(id: 2, nombre: "Cancha 2", activa: true));
-
-            var horarioRepo = new HorarioCanchaRepositoryFake();
-            horarioRepo.Cargar(CrearHorario(id: 20, idCancha: 2, activo: true));
-
-            var logica = CrearLogica(canchaRepo, horarioRepo);
-
-            logica.CambiarEstado(1, nuevoEstado: false);
-
-            // El horario es de la Cancha 2: no debe verse afectado por la baja de la Cancha 1
-            Assert.IsTrue(horarioRepo.ObtenerPorId(20)!.Activo);
-        }
-
-        [TestMethod]
-        public void CambiarEstado_Activar_NoReactivaLosHorarios()
-        {
-            // Al reactivar la cancha, sus horarios quedan como estaban (inactivos): se
-            // reactivan a mano desde la pantalla de Horarios, no automáticamente.
-            var canchaRepo = new CanchaRepositoryFake();
-            canchaRepo.Cargar(CrearCancha(id: 1, nombre: "Cancha 1", activa: false));
-
-            var horarioRepo = new HorarioCanchaRepositoryFake();
-            horarioRepo.Cargar(CrearHorario(id: 10, idCancha: 1, activo: false));
-
-            var logica = CrearLogica(canchaRepo, horarioRepo);
-
-            logica.CambiarEstado(1, nuevoEstado: true);
-
-            Assert.IsTrue(canchaRepo.ObtenerPorId(1)!.Activa);
-            Assert.IsFalse(horarioRepo.ObtenerPorId(10)!.Activo);
-        }
 
         [TestMethod]
         public void CambiarEstado_ActivarSinConflictoDeNombre_CambiaElEstado()
