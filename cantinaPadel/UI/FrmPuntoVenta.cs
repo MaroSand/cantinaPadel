@@ -121,10 +121,10 @@ namespace cantinaPadel.UI
             // se vuelve a Efectivo, en vez de dejar avanzar y recién cortar en btnConfirmarVenta_Click
             chkCuentaCorriente.CheckedChanged += (_, _) =>
             {
-                if (chkCuentaCorriente.Checked && _clienteVenta == null)
+                if (chkCuentaCorriente.Checked && !TieneClienteIdentificado())
                 {
                     MessageBox.Show(this,
-                        "Cuenta Corriente requiere un cliente. Usá \"Agregar Cliente\" o \"Agregar Turno\" primero.",
+                        "Cuenta Corriente requiere un cliente identificado distinto de Consumidor Final. Usá \"Agregar Cliente\" primero.",
                         "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     chkEfectivo.Checked = true;
                 }
@@ -780,9 +780,9 @@ namespace cantinaPadel.UI
                 return;
             }
 
-            if (metodo == MetodoPago.CuentaCorriente && _clienteVenta == null)
+            if (metodo == MetodoPago.CuentaCorriente && !TieneClienteIdentificado())
             {
-                MessageBox.Show(this, "Cuenta Corriente requiere un cliente. Seleccionar \"Agregar Cliente\" .",
+                MessageBox.Show(this, "Cuenta Corriente requiere un cliente identificado. Seleccioná otro cliente.",
                     "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -928,9 +928,11 @@ namespace cantinaPadel.UI
             if (frmClientes.ShowDialog(this) != DialogResult.OK || frmClientes.ClienteSeleccionado == null)
                 return false;
 
-            if (requiereClienteIdentificado && EsConsumidorFinal(frmClientes.ClienteSeleccionado))
+            if (Cliente.EsConsumidorFinal(frmClientes.ClienteSeleccionado))
             {
-                MessageBox.Show(this, "Tarjeta requiere un cliente identificado; no se puede asociar a Consumidor Final.",
+                MessageBox.Show(this, requiereClienteIdentificado
+                        ? "Tarjeta requiere un cliente identificado; no se puede asociar a Consumidor Final."
+                        : "Consumidor Final no puede seleccionarse para una venta.",
                     "Elegí otro cliente", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
@@ -942,8 +944,7 @@ namespace cantinaPadel.UI
 
         private bool TieneClienteIdentificado() => _clienteVenta != null && !EsConsumidorFinal(_clienteVenta);
 
-        private static bool EsConsumidorFinal(Cliente cliente) =>
-            string.Equals($"{cliente.Persona.Nombre} {cliente.Persona.Apellido}".Trim(), "Consumidor Final", StringComparison.OrdinalIgnoreCase);
+        private static bool EsConsumidorFinal(Cliente cliente) => Cliente.EsConsumidorFinal(cliente);
 
         private void btnQuitarCliente_Click(object? sender, EventArgs e)
         {

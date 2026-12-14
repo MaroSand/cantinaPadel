@@ -110,6 +110,8 @@ namespace cantinaPadel.UI
             try
             {
                 _listaOriginal = _logica.ObtenerTodos();
+                if (_modoSeleccion)
+                    _listaOriginal = _listaOriginal.Where(Cliente.PuedeIdentificarseEnVenta).ToList();
                 FiltrarYMostrarDatos();
             }
             catch (Exception ex)
@@ -228,11 +230,17 @@ namespace cantinaPadel.UI
                 try
                 {
                     var creado = _logica.ObtenerPorId(frm.IdClienteGuardado);
-                    if (creado != null)
+                    if (creado != null && Cliente.PuedeIdentificarseEnVenta(creado))
                     {
                         ClienteSeleccionado = creado;
                         DialogResult = DialogResult.OK;
                         return;
+                    }
+
+                    if (Cliente.EsConsumidorFinal(creado))
+                    {
+                        MessageBox.Show(this, "Consumidor Final no puede seleccionarse para una venta.",
+                            "Cliente no permitido", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     }
                 }
                 catch (Exception ex)
@@ -270,6 +278,13 @@ namespace cantinaPadel.UI
             {
                 MessageBox.Show("El cliente está inactivo y no puede usarse en una venta.", "Aviso",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (_modoSeleccion && Cliente.EsConsumidorFinal(cliente))
+            {
+                MessageBox.Show(this, "Consumidor Final no puede seleccionarse para una venta.",
+                    "Cliente no permitido", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 

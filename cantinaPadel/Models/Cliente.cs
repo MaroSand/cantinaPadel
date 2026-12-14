@@ -40,6 +40,11 @@ namespace cantinaPadel.Models
                 || string.Equals(cliente.Email?.Trim(), EmailConsumidorFinal, StringComparison.OrdinalIgnoreCase);
         }
 
+        public static bool PuedeIdentificarseEnVenta(Cliente? cliente)
+        {
+            return cliente?.Persona?.Activo == true && !EsConsumidorFinal(cliente);
+        }
+
         // Valida la estructura/formato del propio Cliente (y delega en Persona lo que es de Persona).
         public void Validar()
         {

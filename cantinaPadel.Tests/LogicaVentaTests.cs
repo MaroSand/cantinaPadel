@@ -68,6 +68,46 @@ public class LogicaVentaTests
         Assert.IsTrue(repoVentas.Detalles.All(d => !d.Pagado));
     }
 
+    [TestMethod]
+    public void ConfirmarVenta_CuentaCorrienteConConsumidorFinal_NoRegistra()
+    {
+        var repoVentas = new VentaRepositoryFake();
+        var consumidorFinal = new Cliente
+        {
+            IdCliente = 7,
+            Email = Cliente.EmailConsumidorFinal,
+            Persona = new Persona
+            {
+                Nombre = "Consumidor",
+                Apellido = "Final",
+                Dni = Cliente.DniConsumidorFinal,
+                Activo = true
+            }
+        };
+        var logica = new LogicaVenta(repoVentas, new ClienteRepositoryFake(consumidorFinal), new CajaRepositoryFake());
+        var items = new[] { new ItemCarrito(CrearProducto(3, 100m), 1) };
+
+        Assert.ThrowsExactly<ArgumentException>(() => logica.ConfirmarVenta(
+            items, consumidorFinal, new PagoVenta { Metodo = MetodoPago.CuentaCorriente }, 5));
+        Assert.IsNull(repoVentas.VentaRegistrada);
+    }
+
+    [TestMethod]
+    public void PuedeIdentificarseEnVenta_ConsumidorFinalNoEsSeleccionable()
+    {
+        var consumidorFinal = new Cliente
+        {
+            Email = Cliente.EmailConsumidorFinal,
+            Persona = new Persona { Nombre = "Consumidor", Apellido = "Final", Activo = true }
+        };
+        var clienteRegular = CrearCliente(8, "Juan", "Pérez");
+        clienteRegular.Persona.CondicionIva = "Consumidor Final";
+
+        Assert.IsFalse(Cliente.PuedeIdentificarseEnVenta(consumidorFinal));
+        Assert.IsTrue(Cliente.PuedeIdentificarseEnVenta(clienteRegular));
+        Assert.IsFalse(Cliente.PuedeIdentificarseEnVenta(null));
+    }
+
     [DataTestMethod]
     [DataRow(TipoComprobante.Ticket, "T")]
     [DataRow(TipoComprobante.FacturaA, "A")]

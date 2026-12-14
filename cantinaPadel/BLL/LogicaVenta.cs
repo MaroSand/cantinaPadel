@@ -62,6 +62,8 @@ public class LogicaVenta
             throw new ArgumentException("Seleccione un método de pago.");
         if (pago.Metodo == MetodoPago.CuentaCorriente && clienteSeleccionado == null)
             throw new ArgumentException("Cuenta Corriente requiere seleccionar un cliente.");
+        if (pago.Metodo == MetodoPago.CuentaCorriente && Cliente.EsConsumidorFinal(clienteSeleccionado))
+            throw new ArgumentException("Consumidor Final no puede utilizar Cuenta Corriente.");
 
         decimal total = Math.Round(items.Sum(i => i.Subtotal), 2);
 
